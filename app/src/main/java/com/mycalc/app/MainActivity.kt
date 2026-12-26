@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
     /** সদ্য মোছা হিসাব: (আগের জায়গা, হিসাব) */
     private var removed by mutableStateOf<List<Pair<Int, HistItem>>>(emptyList())
 
-    private fun setHist(list: List<HistItem>) {
+    private fun saveHist(list: List<HistItem>) {
         hist = list
         prefs.edit().putString("hist", HistItem.encode(list)).apply()
     }
@@ -96,14 +96,14 @@ class MainActivity : ComponentActivity() {
 
     private fun delete(items: List<HistItem>) {
         removed = hist.withIndex().filter { it.value in items }.map { Pair(it.index, it.value) }
-        setHist(hist.filter { it !in items })
+        saveHist(hist.filter { it !in items })
         selected = null
     }
 
     private fun undo() {
         val list = hist.toMutableList()
         removed.forEach { list.add(minOf(it.first, list.size), it.second) }
-        setHist(list.takeLast(HistItem.MAX))
+        saveHist(list.takeLast(HistItem.MAX))
         removed = emptyList()
     }
 
@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
         prefs.getString("cur", null)?.let { engine.restore(it) }
         engine.toast = { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
         hist = HistItem.decode(prefs.getString("hist", "") ?: "")
-        engine.onHistory = { setHist((hist + it).takeLast(HistItem.MAX)) }
+        engine.onHistory = { saveHist((hist + it).takeLast(HistItem.MAX)) }
         setContent {
             // ফোনের ফন্ট সাইজ যাই হোক, নকশা একই থাকবে
             val d = LocalDensity.current

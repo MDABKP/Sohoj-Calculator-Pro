@@ -68,6 +68,17 @@ class MainActivity : ComponentActivity() {
 
     private var hist by mutableStateOf<List<HistItem>>(emptyList())
     private var histOpen by mutableStateOf(false)
+    private var menuOpen by mutableStateOf(false)
+    private var aboutOpen by mutableStateOf(false)
+    private val version by lazy { packageManager.getPackageInfo(packageName, 0).versionName ?: "" }
+
+    private fun pick(key: String) {
+        when (key) {
+            "hist" -> { menuOpen = false; toggleHist(true) }
+            "about" -> { menuOpen = false; aboutOpen = true }
+            else -> engine.toast("এটা পরের ধাপে আসবে")
+        }
+    }
     private var selected by mutableStateOf<Set<HistItem>?>(null)
     private var confirm by mutableStateOf(false)
     /** সদ্য মোছা হিসাব: (আগের জায়গা, হিসাব) */
@@ -113,7 +124,9 @@ class MainActivity : ComponentActivity() {
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, 1f)) {
                 BackHandler {
-                    if (selected != null) selected = null
+                    if (menuOpen) menuOpen = false
+                    else if (aboutOpen) aboutOpen = false
+                    else if (selected != null) selected = null
                     else if (histOpen) toggleHist(false)
                     else moveTaskToBack(true)
                 }
@@ -144,6 +157,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (removed.isNotEmpty()) UndoBar(Modifier.align(Alignment.BottomCenter))
+            Drawer(menuOpen, version, onClose = { menuOpen = false }, onPick = { pick(it) })
+            if (aboutOpen) AboutPage(version, onBack = { aboutOpen = false }, onUpdate = { engine.toast("আপডেট দেখার সুবিধা পরের ধাপে আসবে") })
         }
         if (confirm) ConfirmDelete()
     }
@@ -218,7 +233,7 @@ class MainActivity : ComponentActivity() {
                 HistoryList(hist, selected, { selected = it }, actions, Modifier.weight(1f))
             } else {
                 Row(Modifier.height(36.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.width(44.dp)) // মেনু বোতামের জায়গা (পরের ধাপে)
+                    MenuButton { menuOpen = true }
                     Text(s.mem, Modifier.weight(1f), color = DIM, fontSize = 22.sp, maxLines = 1)
                     Text(
                         "সাধারণ মোড", color = DIM, fontSize = 10.sp, maxLines = 1,

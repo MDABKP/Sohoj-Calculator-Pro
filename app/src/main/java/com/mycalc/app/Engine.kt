@@ -157,6 +157,8 @@ class Engine {
     private var lastQ: Q = Q.ZERO
     /** ছোট বার্তা দেখানোর জন্য */
     var toast: (String) -> Unit = {}
+    /** নতুন হিসাব ইতিহাসে জমা করার জন্য */
+    var onHistory: (HistItem) -> Unit = {}
 
     /* ---------- নির্ভুল মান ---------- */
     private fun tokValid(e: String, t: Tok): Boolean {
@@ -341,6 +343,46 @@ class Engine {
         pnote = note
         pnoteRes = expr
         hqv = setHid(expr, q)
+        if (lastExpr.isNotEmpty()) {
+            onHistory(HistItem(System.currentTimeMillis(), lastExpr, expr, note.take(160), histQ(expr, q)))
+        }
+    }
+
+    /* ---------- ইতিহাস ---------- */
+    private fun histQ(r: String, q: Q): String {
+        if (q.nan) return ""
+        val neg = r.startsWith("−")
+        val s = if (neg) r.substring(1) else r
+        if (!Regex("^\\d+\\.?\\d*$").matches(s)) return ""
+        val c = q.cap()
+        if ((c.n.signum() < 0) != neg && c.n.signum() != 0) return ""
+        val a = c.abs()
+        if (a.toNum() != s.toDouble()) return ""
+        val lit = Q.lit(s)
+        if (lit != null && lit.n == a.n && lit.d == a.d) return ""
+        return c.toString()
+    }
+
+    private fun histTok(it: HistItem): List<Tok>? {
+        val q = Q.parse(it.q) ?: return null
+        val neg = it.r.startsWith("−")
+        val s = if (neg) it.r.substring(1) else it.r
+        if (!Regex("^\\d+\\.?\\d*$").matches(s)) return null
+        if ((q.n.signum() < 0) != neg && q.n.signum() != 0) return null
+        val a = q.abs()
+        if (a.toNum() != s.toDouble()) return null
+        return listOf(Tok(s, if (neg) 1 else 0, a))
+    }
+
+    /** তালিকার পুরোনো হিসাব আবার পর্দায় আনা */
+    fun use(it: HistItem) {
+        lastExpr = it.e
+        lastTok = null
+        expr = it.r
+        hqv = histTok(it)
+        done = true
+        isErr = false
+        pnote = ""
     }
 
     fun press(k: String) {

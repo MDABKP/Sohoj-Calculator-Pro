@@ -9,7 +9,11 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,7 +26,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -31,7 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -52,15 +66,57 @@ class MainActivity : ComponentActivity() {
     private val engine = Engine()
     private val prefs by lazy { getSharedPreferences("calc", Context.MODE_PRIVATE) }
 
+    private var hist by mutableStateOf<List<HistItem>>(emptyList())
+    private var histOpen by mutableStateOf(false)
+    private var selected by mutableStateOf<Set<HistItem>?>(null)
+    private var confirm by mutableStateOf(false)
+    /** সদ্য মোছা হিসাব: (আগের জায়গা, হিসাব) */
+    private var removed by mutableStateOf<List<Pair<Int, HistItem>>>(emptyList())
+
+    private fun setHist(list: List<HistItem>) {
+        hist = list
+        prefs.edit().putString("hist", HistItem.encode(list)).apply()
+    }
+
+    private fun toggleHist(open: Boolean) {
+        histOpen = open
+        selected = null
+    }
+
+    private fun delete(items: List<HistItem>) {
+        removed = hist.withIndex().filter { it.value in items }.map { Pair(it.index, it.value) }
+        setHist(hist.filter { it !in items })
+        selected = null
+    }
+
+    private fun undo() {
+        val list = hist.toMutableList()
+        removed.forEach { list.add(minOf(it.first, list.size), it.second) }
+        setHist(list.takeLast(HistItem.MAX))
+        removed = emptyList()
+    }
+
+    private fun copy(text: String) {
+        val clip = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clip.setPrimaryClip(ClipData.newPlainText("result", text))
+        engine.toast("কপি হয়েছে")
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs.getString("cur", null)?.let { engine.restore(it) }
         engine.toast = { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
+        hist = HistItem.decode(prefs.getString("hist", "") ?: "")
+        engine.onHistory = { setHist((hist + it).takeLast(HistItem.MAX)) }
         setContent {
             // ফোনের ফন্ট সাইজ যাই হোক, নকশা একই থাকবে
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, 1f)) {
-                BackHandler { moveTaskToBack(true) }
+                BackHandler {
+                    if (selected != null) selected = null
+                    else if (histOpen) toggleHist(false)
+                    else moveTaskToBack(true)
+                }
                 CalculatorScreen()
             }
         }
@@ -72,40 +128,112 @@ class MainActivity : ComponentActivity() {
     private fun CalculatorScreen() {
         var screen by remember { mutableStateOf(engine.screen()) }
         fun refresh() { screen = engine.screen(); save() }
-        Box(Modifier.fillMaxSize().background(BG).systemBarsPadding(), Alignment.TopCenter) {
+        val actions = HistActions(
+            close = { toggleHist(false) },
+            use = { engine.use(it); toggleHist(false); refresh() },
+            delete = { delete(it) },
+            askDelete = { confirm = true },
+            copy = { copy(it) }
+        )
+        BoxWithConstraints(Modifier.fillMaxSize().background(BG).systemBarsPadding(), Alignment.TopCenter) {
+            val padHeight by animateDpAsState(if (histOpen) 0.dp else maxHeight * 0.6f, tween(300), label = "pad")
             Column(Modifier.widthIn(max = 480.dp).fillMaxSize()) {
-                Display(screen, Modifier.weight(0.4f)) { engine.paste(it); refresh() }
-                Pad(Modifier.weight(0.6f)) { engine.press(it); refresh() }
+                Display(screen, actions, Modifier.weight(1f)) { engine.paste(it); refresh() }
+                Box(Modifier.fillMaxWidth().height(padHeight).clipToBounds()) {
+                    if (padHeight > 1.dp) Pad(Modifier.fillMaxSize()) { engine.press(it); refresh() }
+                }
             }
+            if (removed.isNotEmpty()) UndoBar(Modifier.align(Alignment.BottomCenter))
         }
+        if (confirm) ConfirmDelete()
+    }
+
+    @Composable
+    private fun UndoBar(modifier: Modifier) {
+        LaunchedEffect(removed) { delay(6000); removed = emptyList() }
+        Row(
+            modifier.padding(bottom = 16.dp)
+                .background(Color(0xFF26272B), RoundedCornerShape(26.dp))
+                .padding(start = 18.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val n = removed.size
+            Text(if (n == 1) "মুছে ফেলা হয়েছে" else "$n টি হিসাব মুছে গেছে", color = Color.White, fontSize = 15.sp)
+            TextButton(onClick = { undo() }) { Text("ফিরিয়ে আনুন", color = ACC, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+
+    @Composable
+    private fun ConfirmDelete() {
+        val sel = selected ?: return
+        val all = sel.size == hist.size
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            containerColor = PANEL,
+            title = { Text(if (all) "সব হিসাব মুছবেন?" else "নির্বাচিত হিসাব মুছবেন?", color = Color.White) },
+            text = { Text("${sel.size}টি হিসাব মুছে যাবে। মুছে ফেলার পর কিছুক্ষণ ‘ফিরিয়ে আনুন’ বাটন পাবেন।", color = DIM) },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("বাতিল", color = Color.White) } },
+            confirmButton = {
+                TextButton(onClick = { confirm = false; delete(sel.toList()) }) {
+                    Text(if (all) "সব মুছুন" else "মুছুন", color = Color(0xFFFF6B5E))
+                }
+            }
+        )
     }
 
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
-    private fun Display(s: Engine.Screen, modifier: Modifier, onPaste: (String) -> Unit) {
+    private fun Display(s: Engine.Screen, actions: HistActions, modifier: Modifier, onPaste: (String) -> Unit) {
         var menu by remember { mutableStateOf(false) }
         val clip = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val swipe = with(LocalDensity.current) { 28.dp.toPx() }
+        // তালিকার শেষে পৌঁছে আরও ওপরে টানলে বন্ধ হয়
+        val pullUp = remember {
+            object : NestedScrollConnection {
+                var total = 0f
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    total = if (available.y < 0f) total + available.y else 0f
+                    if (total < -swipe && histOpen) { total = 0f; toggleHist(false) }
+                    return Offset.Zero
+                }
+            }
+        }
         Column(
             modifier.fillMaxWidth()
+                // নিচে টানলে আগের হিসাব খোলে, ওপরে টানলে বন্ধ
+                .pointerInput(Unit) {
+                    var total = 0f
+                    detectVerticalDragGestures(onDragStart = { total = 0f }) { change, amount ->
+                        change.consume()
+                        total += amount
+                        if (total > swipe && !histOpen) { total = 0f; toggleHist(true) }
+                        else if (total < -swipe && histOpen) { total = 0f; toggleHist(false) }
+                    }
+                }
+                .nestedScroll(pullUp)
                 .background(PANEL, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
                 .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 16.dp)
         ) {
-            Row(Modifier.height(36.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(44.dp)) // মেনু বোতামের জায়গা (পরের ধাপে)
-                Text(s.mem, Modifier.weight(1f), color = DIM, fontSize = 22.sp, maxLines = 1)
-                Text(
-                    "সাধারণ মোড", color = DIM, fontSize = 10.sp, maxLines = 1,
-                    modifier = Modifier.padding(end = 8.dp)
-                        .border(1.dp, DIM.copy(alpha = .45f), RoundedCornerShape(50))
-                        .padding(horizontal = 6.dp)
-                )
+            if (histOpen) {
+                HistoryList(hist, selected, { selected = it }, actions, Modifier.weight(1f))
+            } else {
+                Row(Modifier.height(36.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(44.dp)) // মেনু বোতামের জায়গা (পরের ধাপে)
+                    Text(s.mem, Modifier.weight(1f), color = DIM, fontSize = 22.sp, maxLines = 1)
+                    Text(
+                        "সাধারণ মোড", color = DIM, fontSize = 10.sp, maxLines = 1,
+                        modifier = Modifier.padding(end = 8.dp)
+                            .border(1.dp, DIM.copy(alpha = .45f), RoundedCornerShape(50))
+                            .padding(horizontal = 6.dp)
+                    )
+                }
+                Spacer(Modifier.weight(1f))
             }
-            Spacer(Modifier.weight(1f))
             Line(s.sub, 30f, 30f, DIM, FontWeight.Normal, Modifier.height(48.dp))
             Box {
                 Line(
-                    s.main, 76f, 36f, Color.White, FontWeight.Medium,
-                    Modifier.padding(top = 6.dp).height(87.dp).combinedClickable(
+                    s.main, if (histOpen) 56f else 76f, 36f, Color.White, FontWeight.Medium,
+                    Modifier.padding(top = 6.dp).height(if (histOpen) 64.dp else 87.dp).combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
@@ -131,7 +259,12 @@ class MainActivity : ComponentActivity() {
             }
             // নোট নিচের ফাঁকা জায়গায় বসে, তাই বাকি লেখা সরে না
             Box(Modifier.fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
-                if (s.note.isNotEmpty()) Line(s.note, 13f, 11f, DIM, FontWeight.Normal, Modifier)
+                if (s.note.isNotEmpty() && !histOpen) Line(s.note, 13f, 11f, DIM, FontWeight.Normal, Modifier)
+            }
+            if (histOpen) {
+                Box(Modifier.fillMaxWidth().height(28.dp).clickable { toggleHist(false) }, Alignment.Center) {
+                    Icon(Icons.Default.KeyboardArrowUp, "বন্ধ করুন", tint = DIM)
+                }
             }
         }
     }

@@ -10,7 +10,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,7 +67,7 @@ private val GROUPS = listOf(
 
 /** ২৪×২৪ মাপের রেখা-আইকন */
 @Composable
-private fun LineIcon(path: String, color: Color, modifier: Modifier) {
+internal fun LineIcon(path: String, color: Color, modifier: Modifier) {
     val p = remember(path) { PathParser().parsePathString(path).toPath() }
     Canvas(modifier) {
         scale(size.width / 24f, size.height / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
@@ -206,7 +205,7 @@ fun AboutPage(version: String, onBack: () -> Unit) {
             AboutBox(Modifier.padding(top = 10.dp)) {
                 Text("তৈরি করেছেন", color = DIM_C, fontSize = 12.sp)
                 Text("আব্দুল কাদের", color = ACC_C, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text("ABDUL KADER", color = DIM_C, fontSize = 11.sp, letterSpacing = 3.sp)
+                if (!Lang.en) Text("ABDUL KADER", color = DIM_C, fontSize = 11.sp, letterSpacing = 3.sp)
                 Box(Modifier.padding(top = 10.dp, bottom = 10.dp).size(48.dp, 1.dp).background(DIM_C.copy(alpha = .7f)))
                 Text("কোডিং সহায়তা · Claude AI", color = DIM_C, fontSize = 12.sp)
             }

@@ -46,7 +46,7 @@ private fun dayLabel(t: Long): String {
     if (dayKey(c) == dayKey(now)) return "আজ"
     now.add(Calendar.DAY_OF_YEAR, -1)
     if (dayKey(c) == dayKey(now)) return "গতকাল"
-    return "${c.get(Calendar.DAY_OF_MONTH)} ${MONTHS[c.get(Calendar.MONTH)]} ${c.get(Calendar.YEAR)}"
+    return "${c.get(Calendar.DAY_OF_MONTH)} ${Lang.ui(MONTHS[c.get(Calendar.MONTH)])} ${c.get(Calendar.YEAR)}"
 }
 
 private fun clock(t: Long): String {
@@ -62,7 +62,7 @@ private fun clock(t: Long): String {
         else -> "রাত"
     }
     val h12 = if (h % 12 == 0) 12 else h % 12
-    return "$part $h12:" + c.get(Calendar.MINUTE).toString().padStart(2, '0')
+    return "${Lang.ui(part)} $h12:" + c.get(Calendar.MINUTE).toString().padStart(2, '0')
 }
 
 class HistActions(

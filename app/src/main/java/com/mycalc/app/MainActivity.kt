@@ -33,7 +33,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +68,7 @@ class MainActivity : ComponentActivity() {
     private var hist by mutableStateOf<List<HistItem>>(emptyList())
     private var histOpen by mutableStateOf(false)
     private var menuOpen by mutableStateOf(false)
+    private var settingsOpen by mutableStateOf(false)
     private var aboutOpen by mutableStateOf(false)
     private val version by lazy { packageManager.getPackageInfo(packageName, 0).versionName ?: "" }
 
@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
         when (key) {
             "hist" -> { menuOpen = false; toggleHist(true) }
             "about" -> { menuOpen = false; aboutOpen = true }
+            "set" -> { menuOpen = false; settingsOpen = true }
             else -> engine.toast("এটা পরের ধাপে আসবে")
         }
     }
@@ -115,8 +116,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Lang.load(this)
         prefs.getString("cur", null)?.let { engine.restore(it) }
-        engine.toast = { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
+        engine.toast = { Toast.makeText(this, Lang.ui(it), Toast.LENGTH_SHORT).show() }
         hist = HistItem.decode(prefs.getString("hist", "") ?: "")
         engine.onHistory = { saveHist((hist + it).takeLast(HistItem.MAX)) }
         setContent {
@@ -126,6 +128,7 @@ class MainActivity : ComponentActivity() {
                 BackHandler {
                     if (menuOpen) menuOpen = false
                     else if (aboutOpen) aboutOpen = false
+                    else if (settingsOpen) settingsOpen = false
                     else if (selected != null) selected = null
                     else if (histOpen) toggleHist(false)
                     else moveTaskToBack(true)
@@ -159,6 +162,7 @@ class MainActivity : ComponentActivity() {
             }
             if (removed.isNotEmpty()) UndoBar(Modifier.align(Alignment.BottomCenter))
             Drawer(menuOpen, version, onClose = { menuOpen = false }, onPick = { pick(it) })
+            SettingsScreen(settingsOpen, onBack = { settingsOpen = false })
             AboutScreen(aboutOpen, version, onBack = { aboutOpen = false })
         }
         if (confirm) ConfirmDelete()
@@ -289,6 +293,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Line(text: String, max: Float, min: Float, color: Color, weight: FontWeight, modifier: Modifier) {
         BoxWithConstraints(modifier.fillMaxWidth(), Alignment.CenterEnd) {
+            val text = Lang.ui(text)
             val measurer = rememberTextMeasurer()
             val width = constraints.maxWidth
             val fullWidth = maxWidth

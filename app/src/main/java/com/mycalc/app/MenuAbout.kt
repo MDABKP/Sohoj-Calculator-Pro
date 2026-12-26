@@ -3,6 +3,7 @@ package com.mycalc.app
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.animation.*
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -13,7 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -23,6 +26,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -156,9 +161,22 @@ private fun MenuRow(item: Item, onPick: (String) -> Unit) {
     }
 }
 
+/** ডান থেকে সরে এসে খোলে, আবার ডানে সরে বন্ধ হয় */
+@Composable
+fun AboutScreen(open: Boolean, version: String, onBack: () -> Unit) {
+    val dx = with(LocalDensity.current) { 100.dp.roundToPx() }
+    val inEase = CubicBezierEasing(.2f, .85f, .25f, 1f)
+    val outEase = CubicBezierEasing(.4f, 0f, 1f, 1f)
+    AnimatedVisibility(
+        open,
+        enter = slideInHorizontally(tween(500, easing = inEase)) { dx } + fadeIn(tween(500, easing = inEase)),
+        exit = slideOutHorizontally(tween(380, easing = outEase)) { dx } + fadeOut(tween(380, easing = outEase))
+    ) { AboutPage(version, onBack) }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AboutPage(version: String, onBack: () -> Unit, onUpdate: () -> Unit) {
+fun AboutPage(version: String, onBack: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(BG_C)
             // নিচের বোতামে যেন চাপ না যায়
@@ -177,22 +195,22 @@ fun AboutPage(version: String, onBack: () -> Unit, onUpdate: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(10.dp))
-            AppIcon(Modifier.size(52.dp).clip(RoundedCornerShape(13.dp)))
+            AppIcon(Modifier.size(52.dp).shadow(6.dp, RoundedCornerShape(13.dp)).clip(RoundedCornerShape(13.dp)))
             Spacer(Modifier.height(8.dp))
             Text("Sohoj Calculator", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Pill("সংস্করণ $version", DIM_C, Modifier.padding(top = 6.dp))
-            Pill(
-                "⟳ আপডেট আছে কিনা দেখুন", ACC_C,
-                Modifier.padding(top = 10.dp).clip(RoundedCornerShape(50)).clickable(onClick = onUpdate)
-            )
-            AboutBox(Modifier.padding(top = 26.dp)) {
+            UpdateSection(version)
+            if (StartTime.text.isNotEmpty()) {
+                Text(StartTime.text, Modifier.padding(top = 2.dp), color = DIM_C, fontSize = 12.5.sp, textAlign = TextAlign.Center)
+            }
+            AboutBox(Modifier.padding(top = 10.dp)) {
                 Text("তৈরি করেছেন", color = DIM_C, fontSize = 12.sp)
                 Text("আব্দুল কাদের", color = ACC_C, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text("ABDUL KADER", color = DIM_C, fontSize = 11.sp, letterSpacing = 3.sp)
                 Box(Modifier.padding(top = 10.dp, bottom = 10.dp).size(48.dp, 1.dp).background(DIM_C.copy(alpha = .7f)))
                 Text("কোডিং সহায়তা · Claude AI", color = DIM_C, fontSize = 12.sp)
             }
-            AboutBox(Modifier.padding(top = 12.dp)) {
+            AboutBox(Modifier.padding(top = 26.dp)) {
                 Text("বাংলা ক্যালকুলেটর, সাথে কাপড়, কাঠ, বয়স ও ইউনিট রূপান্তরের হিসাব।", color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
                 FlowRow(
@@ -205,13 +223,64 @@ fun AboutPage(version: String, onBack: () -> Unit, onUpdate: () -> Unit) {
                     ).forEach { Pill(it, DIM_C, Modifier) }
                 }
             }
-            Text(
+            AboutBox(Modifier.padding(top = 26.dp), PaddingValues(horizontal = 16.dp, vertical = 14.dp)) { Text(
                 "ইন্টারনেট ছাড়াই চলে · বিজ্ঞাপন নেই · কোনো তথ্য জমা বা পাঠানো হয় না (শুধু আপডেট দেখুন চাপলে GitHub থেকে সর্বশেষ ভার্সন জানা হয়)",
-                Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
-                color = DIM_C, fontSize = 12.5.sp, textAlign = TextAlign.Center
-            )
-            Text("© 2026 আব্দুল কাদের", Modifier.padding(top = 6.dp, bottom = 64.dp), color = DIM_C, fontSize = 12.5.sp)
+                color = DIM_C, fontSize = 12.5.sp, lineHeight = 20.sp, textAlign = TextAlign.Center
+            ) }
+            Text("© 2026 আব্দুল কাদের", Modifier.padding(top = 26.dp, bottom = 64.dp), color = DIM_C, fontSize = 12.5.sp)
         }
+    }
+}
+
+private const val IC_REFRESH = "M21 12a9 9 0 1 1-3-6.7L21 8 M21 3v5h-5"
+private const val IC_DOWNLOAD = "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3"
+
+@Composable
+private fun UpdateSection(version: String) {
+    val context = LocalContext.current
+    val u = Updater
+    if (u.found == 0) {
+        val (label, color) = when (u.state) {
+            Updater.Check.BUSY -> "দেখা হচ্ছে…" to ACC_C
+            Updater.Check.LATEST -> "✔ সর্বশেষ ভার্সনেই আছেন" to Color(0xFF1FA65A)
+            Updater.Check.FAILED -> "✖ দেখা যায়নি" to Color(0xFFEF4D3A)
+            Updater.Check.IDLE -> "আপডেট আছে কিনা দেখুন" to ACC_C
+        }
+        val result = u.state == Updater.Check.LATEST || u.state == Updater.Check.FAILED
+        SmallButton(
+            label, if (result) null else IC_REFRESH, color,
+            border = if (result) color else DIM_C.copy(alpha = .45f),
+            enabled = u.state != Updater.Check.BUSY
+        ) { u.look(version) }
+    } else {
+        Text("নতুন ভার্সন আছে: 0.${u.found}", Modifier.padding(top = 8.dp), color = ACC_C, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+    if (u.message.isNotEmpty()) {
+        Text(u.message, Modifier.padding(top = 8.dp), color = DIM_C, fontSize = 13.sp, textAlign = TextAlign.Center)
+    }
+    if (u.found > 0) {
+        SmallButton(u.button, IC_DOWNLOAD, Color.White, fill = ACC_C, border = ACC_C, enabled = !u.downloading) { u.install(context) }
+        if (u.browser) SmallButton("ব্রাউজারে ডাউনলোড পাতা খুলুন", null, ACC_C, border = ACC_C) { u.openPage(context) }
+    }
+}
+
+@Composable
+private fun SmallButton(
+    text: String, icon: String?, color: Color, border: Color, fill: Color = Color.Transparent,
+    enabled: Boolean = true, onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(13.dp)
+    Row(
+        Modifier.padding(top = 10.dp).height(26.dp).alpha(if (enabled) 1f else .55f).clip(shape)
+            .background(fill).border(1.dp, border, shape)
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            LineIcon(icon, color, Modifier.size(13.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -225,9 +294,9 @@ private fun Pill(text: String, color: Color, modifier: Modifier) {
 }
 
 @Composable
-private fun AboutBox(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun AboutBox(modifier: Modifier, inner: PaddingValues = PaddingValues(16.dp), content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().background(KEY_C, RoundedCornerShape(18.dp)).padding(16.dp),
+        modifier.fillMaxWidth().background(KEY_C, RoundedCornerShape(18.dp)).padding(inner),
         horizontalAlignment = Alignment.CenterHorizontally, content = content
     )
 }

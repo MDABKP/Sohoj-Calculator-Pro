@@ -133,6 +133,7 @@ class MainActivity : ComponentActivity() {
                 CalculatorScreen()
             }
         }
+        StartTime.measure(window)
     }
 
     private fun save() = prefs.edit().putString("cur", engine.save()).apply()
@@ -158,7 +159,7 @@ class MainActivity : ComponentActivity() {
             }
             if (removed.isNotEmpty()) UndoBar(Modifier.align(Alignment.BottomCenter))
             Drawer(menuOpen, version, onClose = { menuOpen = false }, onPick = { pick(it) })
-            if (aboutOpen) AboutPage(version, onBack = { aboutOpen = false }, onUpdate = { engine.toast("আপডেট দেখার সুবিধা পরের ধাপে আসবে") })
+            AboutScreen(aboutOpen, version, onBack = { aboutOpen = false })
         }
         if (confirm) ConfirmDelete()
     }

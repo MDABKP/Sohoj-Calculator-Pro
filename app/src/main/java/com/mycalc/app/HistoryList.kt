@@ -114,7 +114,8 @@ fun HistoryList(
     onSelect: (Set<HistItem>?) -> Unit,
     actions: HistActions,
     leaving: List<HistItem>,
-    modifier: Modifier
+    modifier: Modifier,
+    anim: Modifier
 ) {
     // পুরোনো অ্যাপের মতো: তালিকা দুই পাশে ৬dp চওড়া ও ৬dp উপরে
     val wide = modifier.layout { m, c ->
@@ -122,6 +123,8 @@ fun HistoryList(
         val p = m.measure(c.copy(minWidth = c.maxWidth + 2 * x, maxWidth = c.maxWidth + 2 * x, minHeight = c.maxHeight + x, maxHeight = c.maxHeight + x))
         layout(c.maxWidth, c.maxHeight) { p.place(-x, -x) }
     }
+        // ফেডের লেয়ার চওড়া করার পরে বসে, নাহলে অ্যানিমেশনের সময় দুই পাশ কেটে যায়
+        .then(anim)
     if (items.isEmpty()) {
         Column(wide.fillMaxWidth(), Arrangement.Top, Alignment.CenterHorizontally) {
             Spacer(Modifier.height(40.dp))

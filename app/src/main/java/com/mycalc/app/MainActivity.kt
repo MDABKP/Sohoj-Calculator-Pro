@@ -363,7 +363,7 @@ class MainActivity : ComponentActivity() {
                     } else show.animateTo(1f, tween(350, easing = androidx.compose.animation.core.CubicBezierEasing(0f, 0f, .58f, 1f)))
                 }
                 SystemFont {
-                    HistoryList(hist, selected, { selected = it }, actions, leaving, Modifier.weight(1f).graphicsLayer {
+                    HistoryList(hist, selected, { selected = it }, actions, leaving, Modifier.weight(1f), Modifier.graphicsLayer {
                         alpha = show.value
                         translationY = -(if (histClosing) 60 else 36).dp.toPx() * (1 - show.value)
                     })

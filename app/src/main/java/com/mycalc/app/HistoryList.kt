@@ -419,6 +419,7 @@ private fun Entry(
             // বাঁ পাশে সময়, তার নিচে মোডের ট্যাগ; ডান পাশে হিসাব
             Column(Modifier.alignByBaseline()) {
                 Text(clock(item.t), color = HTXT, fontSize = 13.sp)
+                if (item.u.isEmpty()) {  // কাপড়ের সেভ করা হিসাবে মোড ট্যাগ নেই
                 // দুই মোডেই একই রং; লেখা বর্ডারের ঠিক মাঝে
                 Box(
                     Modifier.padding(top = 3.dp).heightIn(min = 16.dp)
@@ -430,6 +431,7 @@ private fun Entry(
                         if (HistMode.isShop(item.t)) "দোকান" else "সাধারণ", color = Theme.p.dim, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1,
                         style = LocalTextStyle.current.copy(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
                     )
+                }
                 }
             }
             Column(Modifier.weight(1f).alignByBaseline().padding(start = 10.dp), horizontalAlignment = Alignment.End) {

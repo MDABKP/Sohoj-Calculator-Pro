@@ -3,6 +3,16 @@ package com.mycalc.app
 import android.content.*
 import android.widget.Toast
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -176,24 +186,47 @@ private fun clean(s: String, dot: Boolean): String {
     return (if (k < 0) x else x.substring(0, k + 1) + x.substring(k + 1).replace(".", "")).take(20)
 }
 
+/* চেহারা পুরোনো অ্যাপের CSS (.cfc .cfr .cfg .ares .cfa) থেকে; রং থিমের */
+private fun soft(a: Float) = Theme.p.txt.copy(alpha = a)
+
+private fun Modifier.topLine(): Modifier {
+    val color = Theme.p.line
+    return drawBehind { drawLine(color, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
+}
+
 @Composable
-private fun Field(label: String, v: String, modifier: Modifier, hint: String = "", dot: Boolean = true, set: (String) -> Unit) {
-    Column(modifier) {
-        Text(label, color = Theme.p.dim, fontSize = 12.sp, maxLines = 1)
-        val style = TextStyle(color = Theme.p.txt, fontSize = 16.sp, textAlign = TextAlign.Center)
+private fun Field(label: String, v: String, modifier: Modifier, hint: String = "", dot: Boolean = true, wide: Boolean = false, focus: FocusRequester? = null, set: (String) -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, if (wide) Modifier else Modifier.fillMaxWidth(), color = soft(.88f), fontSize = if (wide) 15.sp else 13.5.sp,
+            fontWeight = FontWeight.SemiBold, textAlign = if (wide) TextAlign.Start else TextAlign.Center, maxLines = 1)
+        val shape = RoundedCornerShape(12.dp)
         BasicTextField(
             if (Lang.bnNum) Lang.ui(v) else v, { set(clean(it, dot)) },
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Theme.p.key).padding(horizontal = 2.dp, vertical = 10.dp),
-            textStyle = style, singleLine = true, cursorBrush = SolidColor(Theme.acc),
+            Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).height(46.dp).clip(shape).background(Theme.p.key).border(1.5.dp, soft(.32f), shape).padding(horizontal = 2.dp),
+            textStyle = TextStyle(color = Theme.p.txt, fontSize = 16.sp, textAlign = TextAlign.Center),
+            singleLine = true, cursorBrush = SolidColor(Theme.acc),
             keyboardOptions = KeyboardOptions(keyboardType = if (dot) KeyboardType.Decimal else KeyboardType.Number),
             decorationBox = { inner ->
-                Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                Box(Modifier.fillMaxSize(), Alignment.Center) {
                     if (v.isEmpty()) Text(hint, color = Theme.p.dim, fontSize = 16.sp)
                     inner()
                 }
             }
         )
     }
+}
+
+@Composable
+private fun Act(label: String, modifier: Modifier, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val down by source.collectIsPressedAsState()
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier.clip(shape).background(if (down) Theme.acc else if (Theme.p.light) Theme.p.memory else Theme.p.key)
+            .border(1.dp, if (Theme.p.light) Theme.p.line else Color.Transparent, shape)
+            .clickable(source, null, onClick = onClick).padding(vertical = 12.dp),
+        Alignment.Center
+    ) { Text(label, color = if (down) Color.White else Theme.p.txt, fontSize = 16.sp) }
 }
 
 @Composable
@@ -205,6 +238,9 @@ fun ClothPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
     var armed by remember { mutableStateOf(false) }
     LaunchedEffect(armed) { if (armed) { delay(3000); armed = false } }
     val d = data[tab]
+    val newRow = remember { FocusRequester() }
+    var added by remember { mutableStateOf(0) }
+    LaunchedEffect(added) { if (added > 0) runCatching { newRow.requestFocus() } }
     fun put(t: Tab) {
         data = data.toMutableList().also { it[tab] = t }
         prefs.edit().putString("cl", store(data)).apply()
@@ -212,70 +248,77 @@ fun ClothPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
     fun toast(s: String) = Toast.makeText(context, Lang.ui(s), Toast.LENGTH_SHORT).show()
     val out = calc(tab, d)
 
-    ToolPage("কাপড়ের হিসাব", onBack) {
+    ToolPage("কাপড়ের হিসাব", onBack, pinned = {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(2 to "গজ-গিরা\n→ ইঞ্চি", 1 to "গিরা\n→ গজ-গিরা", 0 to "ইঞ্চি\n→ গজ-গিরা").forEach { (k, name) ->
                 Box(
-                    Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                    Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
                         .background(if (tab == k) Theme.acc else Theme.p.key)
-                        .clickable { tab = k; armed = false; prefs.edit().putInt("cltab", k).apply() }.padding(6.dp),
+                        .clickable { tab = k; armed = false; prefs.edit().putInt("cltab", k).apply() }.padding(4.dp),
                     Alignment.Center
-                ) { Text(name, color = if (tab == k) Color.White else Theme.p.txt, fontSize = 13.sp, textAlign = TextAlign.Center) }
+                ) { Text(name, color = if (tab == k) Color.White else Theme.p.txt, fontSize = 13.5.sp, textAlign = TextAlign.Center) }
             }
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.p.panel).padding(12.dp), Arrangement.spacedBy(10.dp)) {
-            Text(listOf("ইঞ্চি থেকে গজ-গিরা", "গিরা থেকে গজ-গিরা", "গজ-গিরা থেকে ইঞ্চি")[tab], color = Theme.p.txt, fontSize = 16.sp)
-            Text(listOf("১ গজ = 36 ইঞ্চি = 16 গিরা\n১ গিরা = 2.25 ইঞ্চি", "১ গজ = 16 গিরা", "১ গজ = 36 ইঞ্চি\n১ গিরা = 2.25 ইঞ্চি")[tab], color = Theme.p.dim, fontSize = 12.sp)
+    }) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.p.memory).padding(14.dp), Arrangement.spacedBy(12.dp)) {
+            Text(listOf("ইঞ্চি থেকে গজ-গিরা", "গিরা থেকে গজ-গিরা", "গজ-গিরা থেকে ইঞ্চি")[tab], color = Theme.p.txt, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(listOf("১ গজ = 36 ইঞ্চি = 16 গিরা\n১ গিরা = 2.25 ইঞ্চি", "১ গজ = 16 গিরা", "১ গজ = 36 ইঞ্চি\n১ গিরা = 2.25 ইঞ্চি")[tab], color = soft(.82f), fontSize = 14.sp)
             d.rows.forEachIndexed { i, row ->
                 fun change(r: Row4) = put(d.copy(rows = d.rows.toMutableList().also { it[i] = r }))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1} নং", color = Theme.p.dim, fontSize = 13.sp)
-                    Text(out.rows[i].value, Modifier.weight(1f).padding(horizontal = 8.dp), color = Theme.acc, fontSize = 13.sp, textAlign = TextAlign.End)
-                    Text("✕", Modifier.clickable {
+                Column(Modifier.fillMaxWidth().border(1.dp, Theme.p.line, RoundedCornerShape(14.dp)).padding(10.dp), Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("${i + 1} নং", color = soft(.85f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(out.rows[i].value, Modifier.weight(1f), color = Theme.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(Theme.p.key).border(1.dp, Theme.p.line, RoundedCornerShape(10.dp)).clickable {
                         put(d.copy(rows = if (d.rows.size > 1) d.rows.filterIndexed { j, _ -> j != i } else listOf(Row4())))
-                    }.padding(6.dp), color = Theme.p.dim, fontSize = 16.sp)
+                    }, Alignment.Center) { LineIcon("M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3", Color(0xFFFF6B5E), Modifier.size(16.dp)) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Field(listOf("ইঞ্চি", "গিরা", "গজ")[tab], row.a, Modifier.weight(1.2f)) { change(row.copy(a = it)) }
+                    Field(listOf("ইঞ্চি", "গিরা", "গজ")[tab], row.a, Modifier.weight(1.2f), focus = if (i == d.rows.lastIndex) newRow else null) { change(row.copy(a = it)) }
                     if (tab == 2) Field("গিরা", row.b, Modifier.weight(1f)) { change(row.copy(b = it)) }
                     Field("পিস", row.q, Modifier.weight(.8f), "1", false) { change(row.copy(q = it)) }
                     Field("দর (৳)", row.p, Modifier.weight(1.3f), if (pn(d.rate) > 0) d.rate else "") { change(row.copy(p = it)) }
                 }
-                if (out.rows[i].price.isNotEmpty()) Row {
-                    Text(out.rows[i].priceLabel, Modifier.weight(1f), color = Theme.p.dim, fontSize = 14.sp)
-                    Text(out.rows[i].price, color = Theme.acc, fontSize = 15.sp)
+                if (out.rows[i].price.isNotEmpty()) Row(Modifier.fillMaxWidth().topLine().padding(top = 8.dp), Arrangement.spacedBy(10.dp)) {
+                    Text(out.rows[i].priceLabel, Modifier.weight(1f), color = soft(.88f), fontSize = 15.sp)
+                    Text(out.rows[i].price, color = Theme.acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
                 }
             }
-            Chip("+ আরেকটা যোগ করুন", false) {
-                if (d.rows.size >= 60) toast("সর্বোচ্চ 60টি সারি") else put(d.copy(rows = d.rows + Row4()))
-            }
-            Field("সব পিসের দর (৳/গজ)", d.rate, Modifier.fillMaxWidth()) { put(d.copy(rate = it)) }
-            Text("সারিতে আলাদা দর না দিলে এই দরটা ধরা হবে", color = Theme.p.dim, fontSize = 12.sp)
+            val accent = Theme.acc
+            Box(Modifier.fillMaxWidth().height(42.dp).drawBehind {
+                drawRoundRect(accent, cornerRadius = CornerRadius(12.dp.toPx()),
+                    style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
+            }.clip(RoundedCornerShape(12.dp)).clickable {
+                if (d.rows.size >= 60) toast("সর্বোচ্চ 60টি সারি") else { put(d.copy(rows = d.rows + Row4())); added++ }
+            }, Alignment.Center) { Text("+ আরেকটা যোগ করুন", color = accent, fontSize = 15.sp) }
+            Field("সব পিসের দর (৳/গজ)", d.rate, Modifier.fillMaxWidth(), wide = true) { put(d.copy(rate = it)) }
+            Text("সারিতে আলাদা দর না দিলে এই দরটা ধরা হবে", color = soft(.82f), fontSize = 14.sp)
         }
-        if (out.n > 0) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.p.panel).padding(16.dp), Arrangement.spacedBy(8.dp)) {
-            if (tab == 2) {
-                listOf(out.pair, out.big).forEach {
-                    Text("মোট", color = Theme.p.dim, fontSize = 13.sp)
-                    Text(it, color = Theme.acc, fontSize = 22.sp)
+        if (out.n > 0) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.p.panel).padding(18.dp), Arrangement.spacedBy(6.dp)) {
+            if (tab == 2) listOf(out.pair, out.big).forEach {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("মোট", Modifier.alignByBaseline(), color = soft(.88f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(it, Modifier.alignByBaseline(), color = Theme.acc, fontSize = 22.sp, fontWeight = FontWeight.Medium)
                 }
-            } else Text(out.big, color = Theme.p.txt, fontSize = 26.sp)
-            if (out.near.isNotEmpty()) Text(out.near, color = Theme.p.dim, fontSize = 14.sp)
-            if (out.stat.isNotEmpty()) Text(out.stat, color = Theme.p.dim, fontSize = 13.sp)
-            if (out.price.isNotEmpty()) Row {
-                Text("মোট দাম", Modifier.weight(1f), color = Theme.p.txt, fontSize = 16.sp)
-                Text(out.price, color = Theme.acc, fontSize = 18.sp)
+            } else Text(out.big, color = Theme.acc, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+            if (out.near.isNotEmpty()) Text(out.near, color = soft(.82f), fontSize = 14.sp)
+            if (out.stat.isNotEmpty()) Text(out.stat, color = soft(.82f), fontSize = 14.sp, lineHeight = 22.sp)
+            if (out.price.isNotEmpty()) Row(Modifier.fillMaxWidth().topLine().padding(vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
+                Text("মোট দাম", Modifier.weight(1f), color = Theme.p.txt, fontSize = 17.sp)
+                Text(out.price, color = Theme.p.txt, fontSize = 17.sp)
             }
             val text = out.text.joinToString("\n") { Lang.ui(it) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("কপি", false) {
+            Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(10.dp)) {
+                Act("কপি", Modifier.weight(1f)) {
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("result", text))
                     toast("কপি হয়েছে")
                 }
-                Chip("শেয়ার", false) {
+                Act("শেয়ার", Modifier.weight(1f)) {
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                     context.startActivity(Intent.createChooser(send, null))
                 }
-                Chip("সেভ", false) {
+                Act("সেভ", Modifier.weight(1f)) {
                     onSave(HistItem(System.currentTimeMillis(), out.he, out.hr, "", "", out.hx, out.hu))
                     toast("আগের হিসাবে সেভ হয়েছে")
                 }

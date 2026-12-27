@@ -111,21 +111,27 @@ else listOf("{0}-তে {1} হলে {2}-তে কত হয়?", "{0} থে
 private val SLOT = Regex("\\{(\\d)\\}")
 
 @Composable
-internal fun ToolPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun ToolPage(
+    title: String, onBack: () -> Unit,
+    pinned: @Composable ColumnScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit
+) {
     BackHandler(onBack = onBack)
-    Column(
-        Modifier.fillMaxSize().background(Theme.p.bg)
-            .clickable(remember { MutableInteractionSource() }, null) {}
-            .verticalScroll(rememberScrollState()).imePadding().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Theme.p.key).clickable(onClick = onBack), Alignment.Center) {
-                LineIcon("M15 5l-7 7 7 7", Theme.p.txt, Modifier.size(26.dp))
+    Column(Modifier.fillMaxSize().background(Theme.p.bg).clickable(remember { MutableInteractionSource() }, null) {}.imePadding()) {
+        // হেডার (ও ট্যাব) ওপরে আটকে থাকে, পুরোনো অ্যাপের মতো
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Theme.p.key).clickable(onClick = onBack), Alignment.Center) {
+                    LineIcon("M15 5l-7 7 7 7", Theme.p.txt, Modifier.size(26.dp))
+                }
+                Text(title, Modifier.padding(start = 10.dp), color = Theme.p.txt, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
-            Text(title, Modifier.padding(start = 10.dp), color = Theme.p.txt, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            pinned()
         }
-        content()
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) { content() }
     }
 }
 

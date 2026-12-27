@@ -114,9 +114,11 @@ private val SLOT = Regex("\\{(\\d)\\}")
 internal fun ToolPage(
     title: String, onBack: () -> Unit,
     pinned: @Composable ColumnScope.() -> Unit = {},
+    trailing: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
     BackHandler(onBack = onBack)
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Theme.p.bg).clickable(remember { MutableInteractionSource() }, null) {}.imePadding()) {
         // হেডার (ও ট্যাব) ওপরে আটকে থাকে, পুরোনো অ্যাপের মতো
         Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp)) {
@@ -124,7 +126,8 @@ internal fun ToolPage(
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Theme.p.key).clickable(onClick = onBack), Alignment.Center) {
                     LineIcon("M15 5l-7 7 7 7", Theme.p.txt, Modifier.size(26.dp))
                 }
-                Text(title, Modifier.padding(start = 10.dp), color = Theme.p.txt, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(title, Modifier.weight(1f).padding(start = 10.dp), color = Theme.p.txt, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                trailing()
             }
             pinned()
         }
@@ -132,6 +135,8 @@ internal fun ToolPage(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) { content() }
+    }
+    PickSheet.Host()
     }
 }
 
@@ -144,32 +149,28 @@ internal fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Pick(label: String, options: List<Pair<Int, String>>, modifier: Modifier, set: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        Row(
-            Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(Theme.p.key)
-                .border(1.5.dp, Theme.p.txt.copy(alpha = .32f), RoundedCornerShape(14.dp)).clickable { open = true }.padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(label, Modifier.weight(1f), color = Theme.p.txt, fontSize = 17.sp, maxLines = 1)
-            LineIcon("M6 9l6 6 6-6", Theme.p.dim, Modifier.size(14.dp))
-        }
-        DropdownMenu(open, { open = false }, Modifier.background(Theme.p.key).heightIn(max = 300.dp)) {
-            options.forEach { (value, name) ->
-                DropdownMenuItem(text = { Text(name, color = Theme.p.txt) }, onClick = { open = false; set(value) })
-            }
-        }
+private fun Pick(title: String, empty: String, value: Int, shown: String, options: List<Pair<Int, String>>, modifier: Modifier, lit: Boolean, scrollTo: Int, set: (Int) -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier.height(48.dp).clip(shape).background(Theme.p.key)
+            .border(1.5.dp, if (lit) Theme.acc else Theme.p.txt.copy(alpha = .32f), shape)
+            .clickable { PickSheet.request = PickRequest(title, listOf(0 to empty) + options, value, scrollTo, set) }
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(if (value == 0) empty else shown, Modifier.weight(1f), color = Theme.p.txt, fontSize = 18.sp, maxLines = 1)
+        LineIcon("M6 9l6 6 6-6", Theme.p.dim, Modifier.size(14.dp))
     }
 }
 
 @Composable
-private fun DateRow(p: List<Int>, set: (List<Int>) -> Unit) {
+private fun DateRow(p: List<Int>, lit: Boolean = false, set: (List<Int>) -> Unit) {
     fun at(i: Int, v: Int) = set(p.toMutableList().also { it[i] = v })
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Pick(if (p[0] == 0) "দিন" else "${p[0]}".padStart(2, '0'), (1..31).map { it to "$it".padStart(2, '0') }, Modifier.weight(.26f)) { at(0, it) }
-        Pick(if (p[1] == 0) "মাস" else MONTHS[p[1] - 1], MONTHS.mapIndexed { i, m -> i + 1 to m }, Modifier.weight(.47f)) { at(1, it) }
-        Pick(if (p[2] == 0) "সাল" else "${p[2]}", (today().y + 10 downTo 1900).map { it to "$it" }, Modifier.weight(.27f)) { at(2, it) }
+        fun two(v: Int) = "$v".padStart(2, '0')
+        Pick("দিন বাছুন", "দিন", p[0], two(p[0]), (1..31).map { it to two(it) }, Modifier.weight(.26f), lit, p[0]) { at(0, it) }
+        Pick("মাস বাছুন", "মাস", p[1], MONTHS.getOrElse(p[1] - 1) { "" }, MONTHS.mapIndexed { i, m -> i + 1 to m }, Modifier.weight(.47f), lit, p[1]) { at(1, it) }
+        Pick("সাল বাছুন", "সাল", p[2], "${p[2]}", (today().y + 10 downTo 1900).map { it to "$it" }, Modifier.weight(.27f), lit, if (p[2] == 0) today().y else p[2]) { at(2, it) }
     }
 }
 
@@ -190,7 +191,7 @@ private fun Btn(label: String, modifier: Modifier, accent: Boolean = false, onCl
     Box(
         modifier.clip(RoundedCornerShape(14.dp)).background(if (accent) Theme.acc else Theme.p.key).clickable(onClick = onClick).padding(vertical = 12.dp),
         Alignment.Center
-    ) { Text(label, color = if (accent) Color.White else Theme.p.txt, fontSize = 16.sp) }
+    ) { Text(label, color = if (accent) Color.White else Theme.p.txt, fontSize = 17.sp) }
 }
 
 private fun copyText(context: Context, text: String) {
@@ -211,21 +212,30 @@ fun AgePage(onBack: () -> Unit) {
     var until by remember { mutableStateOf(today3()) }
     var armed by remember { mutableStateOf(false) }
     LaunchedEffect(armed) { if (armed) { delay(3000); armed = false } }
+    var flash by remember { mutableStateOf(0) }
+    var lit by remember { mutableStateOf(false) }
+    LaunchedEffect(flash) { if (flash > 0) { lit = true; delay(700); lit = false } }
+    val soft = Theme.p.txt.copy(alpha = .85f)
     ToolPage("বয়সের ক্যালকুলেটর", onBack) {
-        Text("জন্মতারিখ", color = Theme.p.txt, fontSize = 15.sp)
-        DateRow(birth) { birth = it; prefs.edit().putString("birth", it.joinToString("-")).apply() }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Theme.p.line))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("কোন তারিখ পর্যন্ত", Modifier.weight(1f), color = Theme.p.txt, fontSize = 15.sp)
-            Row(
-                Modifier.clip(RoundedCornerShape(14.dp)).background(Theme.p.key).clickable { until = today3() }.padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                LineIcon("M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-12a3 3 0 0 1-3-3z M3 10h18 M8 3v4 M16 3v4", Theme.acc, Modifier.size(14.dp))
-                Text("আজকের তারিখ", Modifier.padding(start = 6.dp), color = Theme.acc, fontSize = 15.sp)
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("জন্মতারিখ", color = soft, fontSize = 15.sp)
+            DateRow(birth) { birth = it; prefs.edit().putString("birth", it.joinToString("-")).apply() }
         }
-        DateRow(until) { until = it }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Theme.p.line))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("কোন তারিখ পর্যন্ত", Modifier.weight(1f), color = soft, fontSize = 15.sp)
+                Row(
+                    Modifier.height(26.dp).clip(RoundedCornerShape(13.dp)).background(Theme.p.key)
+                        .clickable { until = today3(); flash++ }.padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LineIcon("M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-12a3 3 0 0 1-3-3z M3 10h18 M8 3v4 M16 3v4", Theme.acc, Modifier.size(14.dp))
+                    Text("আজকের তারিখ", Modifier.padding(start = 5.dp), color = Theme.acc, fontSize = 14.sp, maxLines = 1)
+                }
+            }
+            DateRow(until, lit) { until = it }
+        }
         ClearButton("মুছুন", "আবার চাপুন", armed) {
             if (armed) { birth = listOf(0, 0, 0); until = listOf(0, 0, 0); prefs.edit().remove("birth").apply() }
             armed = !armed

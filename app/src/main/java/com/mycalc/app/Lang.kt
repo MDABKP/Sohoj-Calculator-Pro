@@ -16,8 +16,10 @@ import androidx.compose.ui.unit.TextUnit
 
 /** ভাষা (বাংলা / English) ও বাংলা সংখ্যা */
 object Lang {
-    var en by mutableStateOf(false)
-        private set
+    private var appEn by mutableStateOf(false)
+    /** কোনো পাতার নিজের ভাষা (হেডারের সুইচ); null হলে অ্যাপের ভাষা */
+    var pageEn by mutableStateOf<Boolean?>(null)
+    val en: Boolean get() = pageEn ?: appEn
     var bnNum by mutableStateOf(false)
         private set
     private var prefs: SharedPreferences? = null
@@ -25,7 +27,7 @@ object Lang {
     fun load(context: Context) {
         val p = context.getSharedPreferences("lang", Context.MODE_PRIVATE)
         prefs = p
-        en = p.getBoolean("en", false)
+        appEn = p.getBoolean("en", false)
         bnNum = p.getBoolean("bnNum", false)
     }
 
@@ -33,7 +35,7 @@ object Lang {
     fun setBnNumbers(value: Boolean) = save(en, value)
 
     private fun save(e: Boolean, b: Boolean) {
-        en = e
+        appEn = e
         bnNum = b
         prefs?.edit()?.putBoolean("en", e)?.putBoolean("bnNum", b)?.apply()
     }
@@ -78,6 +80,7 @@ private val RULES: List<Pair<Regex, (List<String>) -> String>> = listOf(
 )
 
 private val EN = mapOf(
+    "দিন বাছুন" to "Choose day", "মাস বাছুন" to "Choose month", "সাল বাছুন" to "Choose year",
     "অংশ" to "Part",
     "আগের সংখ্যা" to "Old number",
     "পরের সংখ্যা" to "New number",

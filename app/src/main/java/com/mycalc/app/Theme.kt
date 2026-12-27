@@ -4,7 +4,13 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.SolidColor
 
 /** রঙিন বোতামের দুই রং ও লেখার রং */
@@ -165,6 +171,14 @@ val THEMES = listOf(
     )
 )
 
+/** পুরোনো অ্যাপের CSS linear-gradient(135deg) এর মতো: লম্বা বোতামেও রং ৪৫ ডিগ্রিতে ঢলে */
+private class CssGradient(private val colors: List<Color>) : ShaderBrush() {
+    override fun createShader(size: Size): Shader {
+        val d = (size.width + size.height) / 4
+        return LinearGradientShader(size.center - Offset(d, d), size.center + Offset(d, d), colors)
+    }
+}
+
 object Theme {
     private var id by mutableStateOf("cmix")
     private var prefs: SharedPreferences? = null
@@ -189,7 +203,7 @@ object Theme {
 
     fun keyBrush(k: String): Brush {
         val t = p
-        t.keys[k]?.let { return Brush.linearGradient(listOf(Color(it.from), Color(it.to))) }
+        t.keys[k]?.let { return CssGradient(listOf(Color(it.from), Color(it.to))) }
         if (t.keys.isEmpty()) {
             if (k == "=") return SolidColor(acc)
             if (k.startsWith("m")) return SolidColor(t.memory)

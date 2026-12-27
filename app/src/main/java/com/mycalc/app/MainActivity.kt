@@ -32,17 +32,27 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clipToBounds
@@ -292,41 +302,48 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 .nestedScroll(pullUp)
-                .background(PANEL, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                .background(
+                    // হালকা থিমে ইতিহাস খোলা থাকলে পেছনের রং বদলায় (পুরোনো অ্যাপের মতো)
+                    if (histOpen && Theme.p.id in listOf("light", "cream", "cpastel")) BG else PANEL,
+                    RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+                )
                 .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 16.dp)
         ) {
             if (histOpen) {
                 HistoryList(hist, selected, { selected = it }, actions, Modifier.weight(1f))
             } else {
                 Row(Modifier.height(36.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    MenuButton { menuOpen = true }
-                    Text(s.mem, Modifier.weight(1f), color = DIM, fontSize = 22.sp, maxLines = 1)
+                    Box(Modifier.offset(x = (-12).dp)) { MenuButton { menuOpen = true } }
+                    Text(Lang.ui(s.mem), Modifier.weight(1f).offset(y = (-2).dp), color = DIM, fontSize = 22.sp, maxLines = 1)
                     Text(
-                        if (Cfg.shop) "দোকান মোড" else "সাধারণ মোড", color = DIM, fontSize = 10.sp, maxLines = 1,
+                        Lang.ui(if (Cfg.shop) "দোকান মোড" else "সাধারণ মোড"), color = DIM, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1,
                         modifier = Modifier.padding(end = 8.dp)
                             .border(1.dp, DIM.copy(alpha = .45f), RoundedCornerShape(50))
-                            .padding(horizontal = 6.dp)
+                            .padding(horizontal = 7.dp, vertical = 1.dp)
                     )
                 }
                 Spacer(Modifier.weight(1f))
             }
             Box {
-                Line(s.sub, 30f, 30f, DIM, FontWeight.Normal, Modifier.height(48.dp))
-                if (ghost != null && ghost.sub.isNotEmpty()) Line(ghost.sub, 30f, 30f, DIM, FontWeight.Normal, ghostMotion().height(48.dp))
+                val subBox = Modifier.height(48.dp).padding(bottom = 8.dp)
+                Line(s.sub, 30f, 30f, DIM, FontWeight.Normal, subBox, fade = 30.dp)
+                if (ghost != null && ghost.sub.isNotEmpty()) Line(ghost.sub, 30f, 30f, DIM, FontWeight.Normal, ghostMotion().then(subBox), fade = 30.dp)
             }
+            // হিসাব আর ফলের মাঝের দাগ
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x8C808080)))
             Box {
                 Line(
                     s.main, if (histOpen) 56f else 76f, 36f, Theme.p.txt, FontWeight.Medium,
-                    motion().padding(top = 6.dp).height(if (histOpen) 64.dp else 87.dp).combinedClickable(
+                    motion().padding(top = 6.dp).combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
                         onLongClick = { menu = true }
-                    )
+                    ), fade = 44.dp, lineFactor = 1.15f
                 )
                 if (ghost != null) Line(
                     ghost.main, if (histOpen) 56f else 76f, 36f, Theme.p.txt, FontWeight.Medium,
-                    ghostMotion().padding(top = 6.dp).height(if (histOpen) 64.dp else 87.dp)
+                    ghostMotion().padding(top = 6.dp), fade = 44.dp, lineFactor = 1.15f
                 )
                 DropdownMenu(menu, { menu = false }, Modifier.background(Theme.p.key)) {
                     DropdownMenuItem(text = { Text("কপি", color = Theme.p.txt) }, onClick = {
@@ -345,13 +362,29 @@ class MainActivity : ComponentActivity() {
                     })
                 }
             }
+            Handle(histOpen) { toggleHist(!histOpen) }
             // নোট নিচের ফাঁকা জায়গায় বসে, তাই বাকি লেখা সরে না
             Box(Modifier.fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
-                if (s.note.isNotEmpty() && !histOpen) Line(s.note, 13f, 11f, DIM, FontWeight.Normal, Modifier)
+                if (s.note.isNotEmpty() && !histOpen) Line(s.note, 13f, 11f, DIM, FontWeight.Normal, Modifier.offset(y = (-4).dp).padding(horizontal = 4.dp), fade = 12.dp)
             }
-            if (histOpen) {
-                Box(Modifier.fillMaxWidth().height(28.dp).clickable { toggleHist(false) }, Alignment.Center) {
-                    Icon(Icons.Default.KeyboardArrowUp, "বন্ধ করুন", tint = DIM)
+        }
+    }
+
+    /** ফলের নিচের তীর চিহ্ন: চাপলে আগের হিসাব খোলে বা বন্ধ হয় */
+    @Composable
+    private fun Handle(open: Boolean, onClick: () -> Unit) {
+        val path = remember(open) { PathParser().parsePathString(if (open) "M6 15l6-6 6 6" else "M6 9l6 6 6-6").toPath() }
+        val color = DIM
+        val label = Lang.ui(if (open) "বন্ধ করুন" else "আগের হিসাব")
+        Box(
+            Modifier.fillMaxWidth().height(34.dp)
+                .semantics { contentDescription = label }
+                .clickable(remember { MutableInteractionSource() }, null, onClick = onClick),
+            Alignment.TopCenter
+        ) {
+            Canvas(Modifier.offset(y = 10.dp).size(26.dp)) {
+                scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
+                    drawPath(path, color, style = Stroke(2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
             }
         }
@@ -359,7 +392,7 @@ class MainActivity : ComponentActivity() {
 
     /** এক লাইনের লেখা, ডানে সাঁটা: না আঁটলে ছোট হয়, তারপরও না আঁটলে সরানো যায় */
     @Composable
-    private fun Line(text: String, max: Float, min: Float, color: Color, weight: FontWeight, modifier: Modifier) {
+    private fun Line(text: String, max: Float, min: Float, color: Color, weight: FontWeight, modifier: Modifier, fade: Dp, lineFactor: Float? = null) {
         BoxWithConstraints(modifier.fillMaxWidth(), Alignment.CenterEnd) {
             val text = Lang.ui(text)
             val measurer = rememberTextMeasurer()
@@ -368,43 +401,61 @@ class MainActivity : ComponentActivity() {
             fun style(size: Float) = TextStyle(color = color, fontSize = size.sp, fontWeight = weight)
             var size = max
             while (size > min && measurer.measure(text, style(size), softWrap = false).size.width > width) size -= 1f
+            val shown = if (lineFactor == null) style(size) else style(size).copy(
+                lineHeight = (size * lineFactor).sp,
+                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+            )
+            // লেখার আকার ছোট হলে লাইনের উচ্চতাও কমে (পুরোনো অ্যাপের মতো)
+            val height = if (lineFactor == null) Modifier.fillMaxHeight() else Modifier.height((size * lineFactor).dp)
             val scroll = rememberScrollState()
             LaunchedEffect(text, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
-            Box(Modifier.fillMaxWidth().horizontalScroll(scroll)) {
+            Box(height.fillMaxWidth().edgeFade(scroll, fade).horizontalScroll(scroll), Alignment.CenterStart) {
                 Box(Modifier.widthIn(min = fullWidth), Alignment.CenterEnd) {
-                    Text(text, style = style(size), maxLines = 1, softWrap = false)
+                    Text(text, style = shown, maxLines = 1, softWrap = false)
                 }
             }
         }
     }
 
+    /** লম্বা লেখার যে পাশে আরও লেখা লুকানো, সেই পাশ ঝাপসা হয়ে মিলিয়ে যায় */
+    private fun Modifier.edgeFade(scroll: ScrollState, fade: Dp): Modifier =
+        graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+            drawContent()
+            val w = fade.toPx()
+            if (scroll.value > 1) drawRect(
+                Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, w), blendMode = BlendMode.DstIn
+            )
+            if (scroll.value < scroll.maxValue - 1) drawRect(
+                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - w, size.width), blendMode = BlendMode.DstIn
+            )
+        }
+
     @Composable
     private fun Pad(modifier: Modifier, press: (String) -> Unit) {
         val gap = 9.dp
-        Column(
-            modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(gap)
-        ) {
-            @Composable
-            fun ColumnScope.keys(vararg k: String) =
-                Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(gap)) {
-                    k.forEach { Key(it, Modifier.weight(1f).fillMaxHeight(), press) }
-                }
-            keys("mc", "m+", "m-", "mr")
-            keys("C", "÷", "×", "back")
-            keys("7", "8", "9", "−")
-            // নিচের তিন সারি: + বোতাম দুই সারি জুড়ে
-            Row(Modifier.weight(2f).fillMaxWidth(), Arrangement.spacedBy(gap)) {
-                Column(Modifier.weight(3f), Arrangement.spacedBy(gap)) {
-                    listOf(listOf("4", "5", "6"), listOf("1", "2", "3")).forEach { r ->
-                        Row(Modifier.weight(1f), Arrangement.spacedBy(gap)) {
-                            r.forEach { Key(it, Modifier.weight(1f).fillMaxHeight(), press) }
-                        }
+        BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp)) {
+            // পুরোনো অ্যাপের গ্রিড: ৪ কলাম, ৬ সারি — সব বোতাম সমান
+            val h = ((maxHeight - gap * 5) / 6).coerceAtLeast(0.dp)
+            val w = ((maxWidth - gap * 3) / 4).coerceAtLeast(0.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                @Composable
+                fun keys(vararg k: String) =
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        k.forEach { Key(it, Modifier.size(w, h), press) }
                     }
+                keys("mc", "m+", "m-", "mr")
+                keys("C", "÷", "×", "back")
+                keys("7", "8", "9", "−")
+                // + বোতাম দুই সারি জুড়ে
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                        keys("4", "5", "6")
+                        keys("1", "2", "3")
+                    }
+                    Key("+", Modifier.size(w, h * 2 + gap), press)
                 }
-                Key("+", Modifier.weight(1f).fillMaxHeight(), press)
+                keys("%", "0", ".", "=")
             }
-            keys("%", "0", ".", "=")
         }
     }
 
@@ -438,7 +489,8 @@ class MainActivity : ComponentActivity() {
                 },
             Alignment.Center
         ) {
-            Text(if (k == "back") "⌫" else k, color = if (lit) Color.White else Theme.keyText(k), fontSize = if (k.startsWith("m")) 28.sp else 34.sp)
+            // বাংলা সংখ্যা চালু থাকলে অঙ্কের বোতামেও বাংলা
+            Text(if (k == "back") "⌫" else if (k[0].isDigit()) Lang.ui(k) else k, color = if (lit) Color.White else Theme.keyText(k), fontSize = if (k.startsWith("m")) 28.sp else 34.sp)
         }
     }
 }

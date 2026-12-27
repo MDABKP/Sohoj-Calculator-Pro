@@ -1,5 +1,7 @@
 package com.mycalc.app
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 
@@ -110,12 +112,26 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putString("hist", HistItem.encode(list)).apply()
     }
 
+    private var histClosing by mutableStateOf(false)
+    /** অ্যানিমেশন শেষ হলে যেগুলো সত্যি মোছা হবে */
+    private var leaving by mutableStateOf<List<HistItem>>(emptyList())
+
+    // বন্ধ করলে আগে তালিকা সরে যায়, তারপর বন্ধ হয়
     private fun toggleHist(open: Boolean) {
-        histOpen = open
+        if (open) { histOpen = true; histClosing = false }
+        else if (histOpen) histClosing = true
         selected = null
     }
 
     private fun delete(items: List<HistItem>) {
+        if (leaving.isNotEmpty()) return
+        leaving = hist.filter { it in items }
+        selected = null
+    }
+
+    private fun commitDelete() {
+        val items = leaving
+        leaving = emptyList()
         removed = hist.withIndex().filter { it.value in items }.map { Pair(it.index, it.value) }
         saveHist(hist.filter { it !in items })
         selected = null
@@ -212,7 +228,17 @@ class MainActivity : ComponentActivity() {
             copy = { copy(it) }
         )
         BoxWithConstraints(Modifier.fillMaxSize().background(BG).systemBarsPadding(), Alignment.TopCenter) {
-            val padHeight by animateDpAsState(if (histOpen) 0.dp else maxHeight * 0.6f, tween(300), label = "pad")
+            LaunchedEffect(leaving) {
+                val n = leaving.size
+                if (n > 0) {
+                    delay(if (n == 1) 200L else ((n - 1) * minOf(70f, 520f / n)).toLong() + 370L)
+                    commitDelete()
+                }
+            }
+            val padHeight by animateDpAsState(
+                if (histOpen && !histClosing) 0.dp else maxHeight * 0.6f,
+                tween(350, easing = androidx.compose.animation.core.CubicBezierEasing(.25f, .1f, .25f, 1f)), label = "pad"
+            )
             Column(Modifier.widthIn(max = 480.dp).fillMaxSize()) {
                 Display(screen, actions, Modifier.weight(1f).then(Intro.display()), { Modifier.graphicsLayer { translationY = (1 - rise.value) * riseFrom.dp.toPx(); alpha = rise.value } }, ghost, { Modifier.graphicsLayer { translationY = -fly.value * 120.dp.toPx(); alpha = 1 - fly.value } }) { engine.paste(it); refresh() }
                 Box(Modifier.fillMaxWidth().height(padHeight).then(if (Intro.running) Modifier else Modifier.clipToBounds())) {
@@ -258,18 +284,33 @@ class MainActivity : ComponentActivity() {
     private fun ConfirmDelete() {
         val sel = selected ?: return
         val all = sel.size == hist.size
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            containerColor = PANEL,
-            title = { Text(if (all) "সব হিসাব মুছবেন?" else "নির্বাচিত হিসাব মুছবেন?", color = Theme.p.txt) },
-            text = { Text("${sel.size}টি হিসাব মুছে যাবে। মুছে ফেলার পর কিছুক্ষণ ‘ফিরিয়ে আনুন’ বাটন পাবেন।", color = DIM) },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("বাতিল", color = Theme.p.txt) } },
-            confirmButton = {
-                TextButton(onClick = { confirm = false; delete(sel.toList()) }) {
-                    Text(if (all) "সব মুছুন" else "মুছুন", color = Color(0xFFFF6B5E))
+        androidx.compose.ui.window.Dialog(onDismissRequest = { confirm = false }) {
+            val pop = remember { Animatable(0f) }
+            LaunchedEffect(Unit) { pop.animateTo(1f, tween(160)) }
+            val shape = RoundedCornerShape(22.dp)
+            Column(
+                Modifier.widthIn(max = 320.dp).fillMaxWidth()
+                    .graphicsLayer { alpha = pop.value; scaleX = .94f + .06f * pop.value; scaleY = .94f + .06f * pop.value }
+                    .background(PANEL, shape).border(1.dp, Theme.p.line, shape)
+                    .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                val center = androidx.compose.ui.text.style.TextAlign.Center
+                Text(if (all) "সব হিসাব মুছবেন?" else "নির্বাচিত হিসাব মুছবেন?", color = Theme.p.txt, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, textAlign = center)
+                Text("${sel.size}টি হিসাব মুছে যাবে। মুছে ফেলার পর কিছুক্ষণ ‘ফিরিয়ে আনুন’ বাটন পাবেন।", Modifier.padding(top = 8.dp), color = DIM, fontSize = 14.sp, lineHeight = 20.sp, textAlign = center)
+                Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(false, true).forEach { yes ->
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (yes) Color(0xFFE8432E) else Theme.p.memory)
+                                .clickable { confirm = false; if (yes) delete(sel.toList()) }.padding(horizontal = 8.dp, vertical = 12.dp),
+                            Alignment.Center
+                        ) {
+                            Text(if (!yes) "বাতিল" else if (all) "সব মুছুন" else "মুছুন", color = if (yes) Color.White else Theme.p.txt, fontSize = 16.sp)
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 
     @OptIn(ExperimentalFoundationApi::class)
@@ -310,7 +351,18 @@ class MainActivity : ComponentActivity() {
                 .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 16.dp)
         ) {
             if (histOpen) {
-                HistoryList(hist, selected, { selected = it }, actions, Modifier.weight(1f))
+                val show = remember { Animatable(0f) }
+                LaunchedEffect(histClosing) {
+                    if (histClosing) {
+                        show.animateTo(0f, tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(.42f, 0f, 1f, 1f)))
+                        histOpen = false
+                        histClosing = false
+                    } else show.animateTo(1f, tween(350, easing = androidx.compose.animation.core.CubicBezierEasing(0f, 0f, .58f, 1f)))
+                }
+                HistoryList(hist, selected, { selected = it }, actions, leaving, Modifier.weight(1f).graphicsLayer {
+                    alpha = show.value
+                    translationY = -(if (histClosing) 60 else 36).dp.toPx() * (1 - show.value)
+                })
             } else {
                 Row(Modifier.height(36.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.offset(x = (-12).dp)) { MenuButton { menuOpen = true } }
@@ -362,7 +414,7 @@ class MainActivity : ComponentActivity() {
                     })
                 }
             }
-            Handle(histOpen) { toggleHist(!histOpen) }
+            Handle(histOpen) { toggleHist(!histOpen || histClosing) }
             // নোট নিচের ফাঁকা জায়গায় বসে, তাই বাকি লেখা সরে না
             Box(Modifier.fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
                 if (s.note.isNotEmpty() && !histOpen) Line(s.note, 13f, 11f, DIM, FontWeight.Normal, Modifier.offset(y = (-4).dp).padding(horizontal = 4.dp), fade = 12.dp)

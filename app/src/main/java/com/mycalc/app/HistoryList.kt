@@ -29,6 +29,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import java.util.Calendar
 
 private val ITEM: Color get() = Theme.p.entry
@@ -85,6 +98,7 @@ fun HistoryList(
     selected: Set<HistItem>?,
     onSelect: (Set<HistItem>?) -> Unit,
     actions: HistActions,
+    leaving: List<HistItem>,
     modifier: Modifier
 ) {
     // পুরোনো অ্যাপের মতো: তালিকা দুই পাশে ৬dp চওড়া ও ৬dp উপরে
@@ -92,7 +106,7 @@ fun HistoryList(
         val x = 6.dp.roundToPx()
         val p = m.measure(c.copy(minWidth = c.maxWidth + 2 * x, maxWidth = c.maxWidth + 2 * x, minHeight = c.maxHeight + x, maxHeight = c.maxHeight + x))
         layout(c.maxWidth, c.maxHeight) { p.place(-x, -x) }
-    }.padding(horizontal = 16.dp)
+    }
     if (items.isEmpty()) {
         Column(wide.fillMaxWidth(), Arrangement.Top, Alignment.CenterHorizontally) {
             Spacer(Modifier.height(40.dp))
@@ -130,7 +144,7 @@ fun HistoryList(
         Header(items, selected, onSelect, actions)
         DateChip(current, selected, onSelect)
         Spacer(Modifier.height(6.dp))
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state, contentPadding = PaddingValues(bottom = 14.dp)) {
             groups.forEach { group ->
                 item {
                     Row(
@@ -145,7 +159,7 @@ fun HistoryList(
                 }
                 this.items(group.size) { i ->
                     val item = group[i]
-                    Entry(item, selected, onSelect, swiped == item, { swiped = it }, actions)
+                    Entry(item, selected, onSelect, swiped == item, { swiped = it }, leaving.indexOf(item), leaving.size, actions)
                 }
             }
         }
@@ -169,7 +183,9 @@ private fun DateChip(group: List<HistItem>?, selected: Set<HistItem>?, onSelect:
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (group != null) {
-            Text(dayLabel(group[0].t), color = Theme.p.txt, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            val fade = remember { Animatable(0f) }
+            LaunchedEffect(Unit) { fade.animateTo(1f, tween(Cfg.ms(200))) }
+            Text(dayLabel(group[0].t), Modifier.graphicsLayer { alpha = fade.value }, color = Theme.p.txt, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             if (selected != null) GroupTick(group, selected, 16)
         }
     }
@@ -273,21 +289,54 @@ private fun Entry(
     onSelect: (Set<HistItem>?) -> Unit,
     isSwiped: Boolean,
     setSwiped: (HistItem?) -> Unit,
+    leaveAt: Int,
+    leaveCount: Int,
     actions: HistActions
 ) {
     val reveal = with(LocalDensity.current) { 76.dp.toPx() }
     var drag by remember(item) { mutableStateOf<Float?>(null) }
     var menu by remember(item) { mutableStateOf(false) }
     val rest = if (isSwiped && selected == null) -reveal else 0f
-    val animated by animateFloatAsState(drag ?: rest, label = "swipe")
+    // আঙুলের সাথে সাথে চলে, ছাড়লে ০.১৬ সেকেন্ডে বসে
+    val animated by animateFloatAsState(
+        drag ?: rest, if (drag != null) snap() else tween(160, easing = CubicBezierEasing(0f, 0f, .58f, 1f)), label = "swipe"
+    )
     val x = drag ?: animated
+    // মোছার অ্যানিমেশন: বামে সরে যায়; একটা হলে ঘরটাও গুটিয়ে যায়
+    val out = remember(item) { Animatable(0f) }
+    val shrink = remember(item) { Animatable(0f) }
+    LaunchedEffect(leaveAt) {
+        val easeIn = CubicBezierEasing(.42f, 0f, 1f, 1f)
+        if (leaveAt < 0) {
+            out.snapTo(0f)
+            shrink.snapTo(0f)
+        } else if (leaveCount == 1) {
+            launch { shrink.animateTo(1f, tween(190)) }
+            out.animateTo(1f, tween(160, easing = easeIn))
+        } else {
+            delay((leaveAt * minOf(70f, 520f / leaveCount)).toLong())
+            out.animateTo(1f, tween(260, easing = easeIn))
+        }
+    }
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current.density
     val on = selected?.contains(item) == true
     val shape = RoundedCornerShape(14.dp)
 
-    Box(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+    Box(
+        Modifier.fillMaxWidth()
+            .layout { m, c ->
+                val p = m.measure(c)
+                layout(p.width, (p.height * (1f - shrink.value)).roundToInt()) { p.place(0, 0) }
+            }
+            .graphicsLayer { alpha = 1f - shrink.value }
+            .padding(bottom = 8.dp)
+    ) {
         if (x < -1f) {
             Box(
-                Modifier.matchParentSize().padding(vertical = 1.dp).clip(RoundedCornerShape(13.dp)).background(RED)
+                Modifier.matchParentSize().alpha((-x / (12 * density)).coerceIn(0f, 1f)).padding(vertical = 1.dp).clip(RoundedCornerShape(13.dp)).background(RED)
                     .clickable { setSwiped(null); actions.delete(listOf(item)) }
                     .padding(end = 26.dp),
                 Alignment.CenterEnd
@@ -295,30 +344,48 @@ private fun Entry(
         }
         Row(
             Modifier.fillMaxWidth()
-                .graphicsLayer { translationX = x }
+                .graphicsLayer {
+                    translationX = x - out.value * 1.1f * size.width
+                    alpha = if (leaveCount > 1 && leaveAt >= 0) 1f - out.value else 1f
+                }
                 .clip(shape)
                 .background(ITEM)
+                // ছোঁয়ার সময় ঘরটা একটু উজ্জ্বল হয়
+                .drawWithContent {
+                    drawContent()
+                    if (pressed) drawRect(Color.White.copy(alpha = .07f))
+                }
                 .border(2.dp, if (on) ACCC else Color.Transparent, shape)
                 .pointerInput(item, selected == null, isSwiped) {
                     if (selected != null) return@pointerInput
                     var pos = 0f
+                    val tracker = VelocityTracker()
                     detectHorizontalDragGestures(
-                        onDragStart = { pos = if (isSwiped) -reveal else 0f; drag = pos },
-                        onDragEnd = { setSwiped(if (pos < -reveal * .4f) item else null); drag = null },
+                        onDragStart = { pos = if (isSwiped) -reveal else 0f; drag = pos; tracker.resetTracking() },
+                        onDragEnd = {
+                            // দ্রুত টান দিলেও খোলে বা বন্ধ হয়
+                            val speed = tracker.calculateVelocity().x / 1000f / density
+                            val open = speed <= .45f && (pos < -reveal * .4f || (speed < -.45f && pos < -14 * density))
+                            setSwiped(if (open) item else null)
+                            drag = null
+                        },
                         onDragCancel = { drag = null }
                     ) { change, amount ->
                         change.consume()
+                        tracker.addPosition(change.uptimeMillis, change.position + Offset(pos, 0f))
                         pos = (pos + amount).coerceIn(-reveal * 1.3f, 0f)
                         drag = pos
                     }
                 }
                 .combinedClickable(
+                    interactionSource = source,
+                    indication = null,
                     onClick = {
                         if (selected != null) onSelect(if (on) selected - item else selected + item)
                         else if (isSwiped) setSwiped(null)
-                        else actions.use(item)
+                        else { setSwiped(null); actions.use(item) }
                     },
-                    onLongClick = { if (selected == null) menu = true }
+                    onLongClick = { if (selected == null) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); menu = true } }
                 )
                 .padding(start = 15.dp, end = 15.dp, top = 8.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -350,14 +417,14 @@ private fun Entry(
                     Text("নোট: " + fmtExpr(item.n) + " = " + fmtVal(item.value), color = DIMC, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
                 }
             }
-            DropdownMenu(menu, { menu = false }, Modifier.background(Theme.p.key)) {
-                DropdownMenuItem(text = { Text("ফলাফল কপি", color = Theme.p.txt) }, onClick = {
+            DropdownMenu(menu, { menu = false }, Modifier.background(Theme.p.key).widthIn(min = 190.dp)) {
+                DropdownMenuItem(text = { Text("ফলাফল কপি", color = Theme.p.txt, fontSize = 17.sp) }, onClick = {
                     menu = false; actions.copy(item.r.replaceFirst("−", "-"))
                 })
-                DropdownMenuItem(text = { Text("হিসাবসহ কপি", color = Theme.p.txt) }, onClick = {
+                DropdownMenuItem(text = { Text("হিসাবসহ কপি", color = Theme.p.txt, fontSize = 17.sp) }, onClick = {
                     menu = false; actions.copy(Lang.ui(fmtExpr(item.e) + " = " + (if (item.x.isEmpty()) "" else item.x + " = ") + fmtVal(item.value) + (if (item.u.isEmpty()) "" else " " + item.u)))
                 })
-                DropdownMenuItem(text = { Text("মুছুন", color = Theme.p.txt) }, onClick = {
+                DropdownMenuItem(text = { Text("মুছুন", color = Color(0xFFFF6B5E), fontSize = 17.sp) }, onClick = {
                     menu = false; actions.delete(listOf(item))
                 })
             }

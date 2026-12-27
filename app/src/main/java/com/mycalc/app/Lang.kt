@@ -66,6 +66,9 @@ private val RULES: List<Pair<Regex, (List<String>) -> String>> = listOf(
 )
 
 private val EN = mapOf(
+    "দোকান মোড" to "Shop mode",
+    "দোকান" to "Shop", "সাধারণ" to "Normal",
+    "এটি সাধারণ মোডের হিসাব" to "This is a Normal mode calculation", "এটি দোকান মোডের হিসাব" to "This is a Shop mode calculation",
     "স্টার্টআপ অ্যানিমেশন" to "Startup animation", "বন্ধ" to "Off", "লোগো" to "Logo", "কি বসা" to "Keys landing",
     "ফুল ফোটা" to "Bloom", "রূপান্তর" to "Morph", "স্টার্টআপ · মেনু · ফলাফল" to "Startup · Menu · Result",
     "যান্ত্রিক" to "Mechanical", "নরম" to "Soft", "সুরেলা" to "Melodic",

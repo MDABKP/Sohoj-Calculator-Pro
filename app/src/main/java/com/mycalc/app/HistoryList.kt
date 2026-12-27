@@ -1,5 +1,6 @@
 package com.mycalc.app
 
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -262,6 +263,14 @@ private fun Entry(
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 Row(Modifier.fillMaxWidth()) {
                     Text(clock(item.t), color = Theme.p.txt, fontSize = 13.sp)
+                    // কোন মোডের হিসাব
+                    val shopItem = HistMode.isShop(item.t)
+                    Text(
+                        if (shopItem) "দোকান" else "সাধারণ", color = if (shopItem) Theme.acc else Theme.p.dim, fontSize = 10.sp,
+                        modifier = Modifier.padding(start = 6.dp)
+                            .border(1.dp, (if (shopItem) Theme.acc else Theme.p.dim).copy(alpha = .5f), RoundedCornerShape(50))
+                            .padding(horizontal = 6.dp)
+                    )
                     Text(
                         fmtExpr(item.e), Modifier.weight(1f).padding(start = 10.dp),
                         color = Theme.p.txt, fontSize = 16.sp,

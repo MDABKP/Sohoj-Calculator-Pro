@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
 
     private fun pick(key: String) {
         when (key) {
+            "mode" -> { Cfg.shop = !Cfg.shop; Cfg.save(); engine.clearForMode(); save() }
             "hist" -> { menuOpen = false; toggleHist(true) }
             "about" -> { menuOpen = false; aboutOpen = true }
             "set" -> { menuOpen = false; settingsOpen = true }
@@ -125,11 +126,12 @@ class MainActivity : ComponentActivity() {
         Lang.load(this)
         Theme.load(this)
         Cfg.load(this)
+        HistMode.load(this)
         if (savedInstanceState == null) Intro.start(Cfg.ia)
         prefs.getString("cur", null)?.let { engine.restore(it) }
         engine.toast = { Toast.makeText(this, Lang.ui(it), Toast.LENGTH_SHORT).show() }
         hist = HistItem.decode(prefs.getString("hist", "") ?: "")
-        engine.onHistory = { saveHist((hist + it).takeLast(HistItem.MAX)) }
+        engine.onHistory = { HistMode.record(it.t); saveHist((hist + it).takeLast(HistItem.MAX)) }
         setContent {
             // ফোনের ফন্ট সাইজ যাই হোক, নকশা একই থাকবে
             val d = LocalDensity.current
@@ -165,7 +167,7 @@ class MainActivity : ComponentActivity() {
         var screen by remember { mutableStateOf(engine.screen()) }
         fun refresh() { screen = engine.screen(); save() }
         // কমার ধরন বদলালে পর্দার লেখা নতুন করে সাজানো
-        LaunchedEffect(Cfg.cg) { screen = engine.screen() }
+        LaunchedEffect(Cfg.cg, Cfg.shop) { screen = engine.screen() }
         val rise = remember { Animatable(1f) }
         var riseFrom by remember { mutableStateOf(26) }
         val scope = rememberCoroutineScope()
@@ -290,7 +292,7 @@ class MainActivity : ComponentActivity() {
                     MenuButton { menuOpen = true }
                     Text(s.mem, Modifier.weight(1f), color = DIM, fontSize = 22.sp, maxLines = 1)
                     Text(
-                        "সাধারণ মোড", color = DIM, fontSize = 10.sp, maxLines = 1,
+                        if (Cfg.shop) "দোকান মোড" else "সাধারণ মোড", color = DIM, fontSize = 10.sp, maxLines = 1,
                         modifier = Modifier.padding(end = 8.dp)
                             .border(1.dp, DIM.copy(alpha = .45f), RoundedCornerShape(50))
                             .padding(horizontal = 6.dp)

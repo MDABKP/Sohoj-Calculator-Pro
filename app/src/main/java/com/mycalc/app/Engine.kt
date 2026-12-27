@@ -155,6 +155,7 @@ class Engine {
     private var lastTok: Pair<String, List<Tok>>? = null
     private var pnote = ""
     private var pnoteRes = ""
+    private var otherMode = false
     private var lastQ: Q = Q.ZERO
     /** ছোট বার্তা দেখানোর জন্য */
     var toast: (String) -> Unit = {}
@@ -231,7 +232,9 @@ class Engine {
         return if (bad || i < t.length) null else v
     }
 
-    private fun eval(input: String): Double? {
+    private fun eval(input: String): Double? = if (Cfg.shop) parseLTR(input) else evalNormal(input)
+
+    private fun evalNormal(input: String, legacy: Boolean = false): Double? {
         var e = input
         val vt = validToks(e)
         for (j in vt.indices.reversed()) {
@@ -240,7 +243,7 @@ class Engine {
         var t = e.replace('×', '*').replace('÷', '/').replace('−', '-')
         val tail = Regex("[+\\-*/.(]+$")
         t = t.replaceFirst(tail, "")
-        val rxA = Regex("(?<=[\\d)%])([+\\-])(-?)(\\d+\\.?\\d*|\\.\\d+)%(?![*/])")
+        val rxA = Regex(if (legacy) "(?<=[\\d)])([+\\-])()(\\d+\\.?\\d*|\\.\\d+)%(?![*/])" else "(?<=[\\d)%])([+\\-])(-?)(\\d+\\.?\\d*|\\.\\d+)%(?![*/])")
         var from = 0
         while (from <= t.length) {
             val m = rxA.find(t, from) ?: break
@@ -248,7 +251,7 @@ class Engine {
             val l = t.substring(st, m.range.first)
             /* বাঁ দিকে শুধু হার থাকলে (10%+5%) সরল যোগ-বিয়োগ */
             val rest = l.replace(Regex("(\\d+\\.?\\d*|\\.\\d+)%"), "")
-            if (rest.none { it in '0'..'9' || it == '.' }) { from = m.range.last + 1; continue }
+            if (!legacy && rest.none { it in '0'..'9' || it == '.' }) { from = m.range.last + 1; continue }
             val (op, sign, num) = m.destructured
             t = t.substring(0, st) + "(" + l + op + "((" + l + ")*" + sign + num + "/100))" +
                 t.substring(m.range.last + 1)
@@ -264,7 +267,175 @@ class Engine {
     }
 
     /* ---------- % এর নোট ---------- */
-    private fun noteFor(e: String, value: Double): String {
+    private fun noteFor(e: String, value: Double) = if (Cfg.shop) noteShop(e, value) else noteNormal(e, value)
+
+    /* ---------- দোকান মোড: হাত-ক্যালকুলেটরের মতো বাঁ থেকে ডানে ---------- */
+    private fun parseLTR(e: String): Double? {
+        var i = 0
+        val numRx = Regex("\\d+\\.?\\d*|\\.\\d*")
+        fun at(k: Int) = if (k < e.length) e[k] else ' '
+        fun seq(inner: Boolean): Pair<Q, Boolean>? {
+            fun num(): Q? {
+                var neg = false
+                while (at(i) == '−') { neg = !neg; i++ }
+                val v: Q
+                if (at(i) == '(') {
+                    i++
+                    val g = seq(true) ?: return null
+                    if (g.second || at(i) != ')') return null
+                    i++
+                    v = g.first
+                } else {
+                    val m = numRx.matchAt(e, i) ?: return null
+                    v = hqv?.firstOrNull { it.at == i && it.s == m.value && tokValid(e, it) }?.a ?: Q.lit(m.value) ?: return null
+                    i += m.value.length
+                }
+                return if (neg) -v else v
+            }
+            var a = num() ?: return null
+            var pure = false
+            var trail = false
+            if (at(i) == '%') { a = a / Q.HUNDRED; i++; pure = true }
+            while (i < e.length && !(inner && at(i) == ')')) {
+                val op = e[i]
+                if (op !in OPS) return null
+                i++
+                val b = num()
+                if (b == null) { trail = true; break }
+                val pc = at(i) == '%'
+                if (pc) i++
+                val addSub = op == '+' || op == '−'
+                if (pc && !(pure && addSub)) {
+                    val p = a * b / Q.HUNDRED
+                    a = when (op) { '+' -> a + p; '−' -> a - p; '×' -> p; else -> a * Q.HUNDRED / b }
+                } else {
+                    val c = if (pc) b / Q.HUNDRED else b
+                    a = when (op) { '+' -> a + c; '−' -> a - c; '×' -> a * c; else -> a / c }
+                }
+                pure = pure && pc && !addSub
+            }
+            return Pair(a, trail)
+        }
+        val r = seq(false) ?: return null
+        if (i < e.length) return null
+        lastQ = r.first
+        return r.first.toNum()
+    }
+
+    private fun fin(x: Double?) = x != null && !x.isNaN() && !x.isInfinite()
+
+    /** % থাকলে বন্ধনীসহ পুরো অঙ্কটা খুলে দেখায় */
+    private fun pctShop(e: String, value: Double): String {
+        val rx = Regex("(?<=[\\d)])([+−×÷])(\\d+\\.?\\d*|\\.\\d+)%")
+        if (!rx.containsMatchIn(e)) return ""
+        var d = e
+        var g = 0
+        while (g++ < 30) {
+            val m = rx.find(d) ?: break
+            var op = m.groupValues[1]
+            val n = m.groupValues[2]
+            val rest = d.substring(m.range.last + 1)
+            if (op == "×" || op == "÷") {
+                d = d.substring(0, m.range.first) + (if (op == "×") "×$n÷100" else "×100÷$n") + rest
+                continue
+            }
+            val st = grpStart(d, m.range.first)
+            val l = d.substring(st, m.range.first)
+            val lv = eval(l)
+            if (!fin(lv)) return ""
+            var amt = plain(lv!! * n.toDouble() / 100, 12).toDouble()
+            if (amt < 0) { amt = -amt; op = if (op == "+") "−" else "+" }
+            val seg = l + op + jsNum(amt)
+            val wrap = rest.startsWith("×") || rest.startsWith("÷")
+            d = d.substring(0, st) + (if (wrap) "($seg)" else seg) + rest
+        }
+        val v2 = eval(d)
+        return if (!fin(v2) || Math.abs(v2!! - value) > Math.abs(value) * 1e-9 + 1e-12) "" else d
+    }
+
+    /** গণিতের নিয়মে ফল আলাদা হলে যোগ-বিয়োগ অংশে বন্ধনী */
+    private fun wrapLow(s: String): String {
+        var i = 0
+        val numRx = Regex("\\d+\\.?\\d*|\\.\\d+")
+        fun atom(): String? {
+            val st = i
+            if (i < s.length && s[i] == '−') i++
+            if (i < s.length && s[i] == '(') {
+                var d = 0
+                while (i < s.length) {
+                    if (s[i] == '(') d++ else if (s[i] == ')') { d--; if (d == 0) { i++; break } }
+                    i++
+                }
+                if (d != 0) return null
+            } else i += (numRx.matchAt(s, i) ?: return null).value.length
+            val t = s.substring(st, i)
+            val g = Regex("^(−?)\\((.*)\\)$").find(t) ?: return t
+            return g.groupValues[1] + "(" + wrapLow(g.groupValues[2]) + ")"
+        }
+        var cur = atom() ?: return s
+        var low = false
+        while (i < s.length) {
+            val op = s[i++]
+            if (op !in OPS) return s
+            val b = atom() ?: return s
+            if ((op == '×' || op == '÷') && low) { cur = "($cur)"; low = false }
+            cur += "$op$b"
+            if (op == '+' || op == '−') low = true
+        }
+        return cur
+    }
+
+    /** শুরুতে শতাংশ দিয়ে যোগ-বিয়োগ, যেমন (10%+5%)×2 */
+    private fun pctFirstShop(e: String): String {
+        val c = e.trimEnd { it in OPS }
+        val n = "−?(\\d+\\.?\\d*|\\.\\d+)"
+        if (!Regex("^$n%[+−]$n%([+×÷−]$n%?)*$").matches(c)) return ""
+        var out = Regex("^−?[\\d.]+%").find(c)!!.value
+        var low = false
+        var pure = true
+        var changed = false
+        for (m in Regex("([+×÷−])(−?)(\\d+\\.?\\d*|\\.\\d+)(%?)").findAll(c)) {
+            val lv = eval(c.substring(0, m.range.first))
+            if (!fin(lv)) return ""
+            val s = plain(plain(lv!!, 12).toDouble()).replace("-", "−")
+            val (op, sign, digits, pc) = m.destructured
+            val num = sign + digits
+            if (op == "+" || op == "−") {
+                if (pc.isNotEmpty() && pure) out += "$op$num%"
+                else {
+                    out += op + (if (pc.isNotEmpty()) "($s-এর $num%)" else num)
+                    if (pc.isNotEmpty()) changed = true
+                    pure = false
+                }
+                low = true
+            } else {
+                if (low) { out = "($out)"; low = false; changed = true }
+                out += "$op$num$pc"
+                if (pc.isEmpty()) pure = false
+            }
+        }
+        return if (!changed || out.length > 160) "" else out
+    }
+
+    private fun noteShop(e: String, v: Double): String {
+        val first = pctFirstShop(e)
+        if (first.isNotEmpty()) return first
+        val base = pctShop(e, v)
+        val vo = evalNormal(e, legacy = true)
+        if (fin(vo) && fin(v) && Math.abs(vo!! - v) <= 1e-9 * maxOf(1.0, Math.abs(vo), Math.abs(v))) return base
+        val core = e.trimEnd { it in OPS }
+        val src = if (base.isNotEmpty()) base.trimEnd { it in OPS } else if ('%' in core) "" else core
+        if (src.isEmpty()) return base
+        val w = wrapLow(src)
+        return if (w != src) w else base
+    }
+
+    /** মোড বদলালে চলতি হিসাব মুছে যায়, মেমরি থাকে */
+    fun clearForMode() {
+        expr = ""; lastExpr = ""; done = false; isErr = false; pnote = ""; hqv = null; otherMode = false
+    }
+
+    private fun noteNormal(e: String, value: Double): String {
         val rx = Regex("(?<=[\\d)])([+−])(\\d+\\.?\\d*|\\.\\d+)%")
         if (!rx.containsMatchIn(e)) return ""
         var d = e
@@ -315,7 +486,12 @@ class Engine {
             main = when {
                 expr.isEmpty() -> "0"
                 Regex("^\\d*\\.?\\d*$").matches(expr) -> fmtNum(expr)
-                else -> eval(expr)?.let { fmtVal(it) } ?: "0"
+                else -> {
+                    // দোকান মোডে লেখার সময় শেষ সংখ্যাটা বড় করে দেখায়
+                    val tail = if (Cfg.shop) Regex("(?:^|[+×÷−])(−)?(\\d+\\.?\\d*|\\.\\d*)$").find(expr) else null
+                    if (tail != null) tail.groupValues[1] + fmtNum(tail.groupValues[2])
+                    else eval(expr)?.let { fmtVal(it) } ?: "0"
+                }
             }
         }
         var note = ""
@@ -379,6 +555,7 @@ class Engine {
     fun use(it: HistItem) {
         lastExpr = it.e
         lastTok = null
+        otherMode = HistMode.isShop(it.t) != Cfg.shop
         expr = it.r
         hqv = histTok(it)
         done = true
@@ -393,6 +570,10 @@ class Engine {
         if (isErr) { isErr = false; expr = ""; lastExpr = ""; done = false; hqv = null }
         /* ফলের পর ⌫ চাপলে আগের হিসাব ফিরে আসে */
         val whole = Regex("^−*(\\d+\\.?\\d*|\\.\\d*)%?([+×÷−]−*(\\d+\\.?\\d*|\\.\\d*)%?)*([+×÷−]−*)?$")
+        if (done && k == "back" && otherMode && whole.matches(lastExpr)) {
+            toast(if (Cfg.shop) "এটি সাধারণ মোডের হিসাব" else "এটি দোকান মোডের হিসাব")
+            return
+        }
         if (done && k == "back" && whole.matches(lastExpr)) {
             expr = lastExpr
             val lt = lastTok
@@ -401,6 +582,7 @@ class Engine {
             return
         }
         if (done && k == "=") return
+        otherMode = false
         if (done) {
             if (isDigit || k == "." || k == "mr") { expr = ""; hqv = null }
             done = false

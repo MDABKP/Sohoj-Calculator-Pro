@@ -150,10 +150,10 @@ private fun MenuRow(item: Item, onPick: (String) -> Unit) {
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(item.label, color = Theme.p.txt, fontSize = 17.sp)
-            if (item.key == "mode") Text("সাধারণ মোড", color = DIM_C, fontSize = 12.sp)
+            if (item.key == "mode") Text(if (Cfg.shop) "দোকান মোড" else "সাধারণ মোড", color = DIM_C, fontSize = 12.sp)
         }
         if (item.key == "mode") {
-            Box(Modifier.size(40.dp, 20.dp).background(ACC_C, RoundedCornerShape(10.dp)).padding(2.dp), Alignment.CenterEnd) {
+            Box(Modifier.size(40.dp, 20.dp).background(if (Cfg.shop) DIM_C else ACC_C, RoundedCornerShape(10.dp)).padding(2.dp), if (Cfg.shop) Alignment.CenterStart else Alignment.CenterEnd) {
                 Box(Modifier.size(16.dp).background(Color.White, RoundedCornerShape(50)))
             }
         }

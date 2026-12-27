@@ -217,7 +217,7 @@ private fun Field(label: String, v: String, modifier: Modifier, hint: String = "
 }
 
 @Composable
-private fun Act(label: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun Act(label: String, modifier: Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val down by source.collectIsPressedAsState()
     val shape = RoundedCornerShape(14.dp)
@@ -238,10 +238,7 @@ fun ClothPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
     var armed by remember { mutableStateOf(false) }
     LaunchedEffect(armed) { if (armed) { delay(3000); armed = false } }
     val d = data[tab]
-    DisposableEffect(Unit) {
-        Lang.pageEn = if (prefs.contains("sl_cl")) prefs.getBoolean("sl_cl", false) else null
-        onDispose { Lang.pageEn = null }
-    }
+    PageLanguage(prefs, "sl_cl")
     val newRow = remember { FocusRequester() }
     var added by remember { mutableStateOf(0) }
     LaunchedEffect(added) { if (added > 0) runCatching { newRow.requestFocus() } }
@@ -263,16 +260,7 @@ fun ClothPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
                 ) { Text(name, color = if (tab == k) Color.White else Theme.p.txt, fontSize = 13.5.sp, textAlign = TextAlign.Center) }
             }
         }
-    }, trailing = {
-        Row(
-            Modifier.height(24.dp).clip(RoundedCornerShape(8.dp)).background(Theme.p.key)
-                .clickable { val v = !Lang.en; Lang.pageEn = v; prefs.edit().putBoolean("sl_cl", v).apply() }.padding(horizontal = 7.dp),
-            Arrangement.spacedBy(3.dp), Alignment.CenterVertically
-        ) {
-            LineIcon("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18", Theme.p.txt, Modifier.size(11.dp))
-            Text(if (Lang.en) "EN" else "বাং", color = Theme.p.txt, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
-        }
-    }) {
+    }, trailing = { LangPill(prefs, "sl_cl") }) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.p.memory).padding(14.dp), Arrangement.spacedBy(12.dp)) {
             Text(listOf("ইঞ্চি থেকে গজ-গিরা", "গিরা থেকে গজ-গিরা", "গজ-গিরা থেকে ইঞ্চি")[tab], color = Theme.p.txt, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text(listOf("১ গজ = 36 ইঞ্চি = 16 গিরা\n১ গিরা = 2.25 ইঞ্চি", "১ গজ = 16 গিরা", "১ গজ = 36 ইঞ্চি\n১ গিরা = 2.25 ইঞ্চি")[tab], color = soft(.82f), fontSize = 14.sp)

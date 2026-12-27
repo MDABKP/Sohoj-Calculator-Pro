@@ -278,16 +278,18 @@ fun PercentPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
     fun read(t: Int) = (prefs.getString("pc$t", null) ?: if (t == 0) "||100" else "||").split("|")
     var v by remember(tab) { mutableStateOf(read(tab)) }
     val labels = listOf(listOf("মোট সংখ্যা", "অংশ", "কত-তে"), listOf("আগের সংখ্যা", "পরের সংখ্যা"), listOf("অংশ", "শতাংশ %"))[tab]
-    ToolPage("শতকরা হিসাব", onBack) {
+    PageLanguage(prefs, "sl_pcp")
+    ToolPage("শতকরা হিসাব", onBack, pinned = {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("শতকরা\nকত", "বাড়া-কমার\nহার", "মূল\nসংখ্যা").forEachIndexed { i, name ->
                 Box(
-                    Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == i) Theme.acc else Theme.p.key)
-                        .clickable { tab = i; prefs.edit().putInt("tab", i).apply() }.padding(6.dp),
+                    Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == i) Theme.acc else Theme.p.key)
+                        .clickable { tab = i; prefs.edit().putInt("tab", i).apply() }.padding(4.dp),
                     Alignment.Center
                 ) { Text(name, color = if (tab == i) Color.White else Theme.p.txt, fontSize = 13.5.sp, textAlign = TextAlign.Center) }
             }
         }
+    }, trailing = { LangPill(prefs, "sl_pcp") }) {
         val shown = labels.indices.map { num(v.getOrElse(it) { "" })?.let { n -> cf(n, 4) } }
         val template = sentence(tab)
         val rich = buildAnnotatedString {
@@ -300,13 +302,13 @@ fun PercentPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
             }
             append(template.substring(from))
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.p.panel).padding(14.dp), Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.p.memory).padding(14.dp), Arrangement.spacedBy(12.dp)) {
             BasicText(rich, style = TextStyle(color = Theme.p.txt, fontSize = 18.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 labels.forEachIndexed { i, label ->
                     val raw = v.getOrElse(i) { "" }
                     Column(Modifier.weight(1f)) {
-                        Text(label, color = Theme.p.txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(label, color = Theme.p.txt.copy(alpha = .88f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         BasicTextField(
                             if (Lang.bnNum) Lang.ui(raw) else raw,
                             { s ->
@@ -337,9 +339,9 @@ fun PercentPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
                 val question = SLOT.replace(template) { shown[it.groupValues[1].toInt()] ?: "…" }
                 val text = (listOf(question, "= " + out.big) + listOfNotNull(out.ans.ifEmpty { null }) + ("ধাপ: " + out.steps)).joinToString("\n") { Lang.ui(it) }
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Btn("কপি", Modifier.weight(1f)) { copyText(context, text) }
-                    Btn("শেয়ার", Modifier.weight(1f)) { shareText(context, text) }
-                    Btn("সেভ", Modifier.weight(1f)) {
+                    Act("কপি", Modifier.weight(1f)) { copyText(context, text) }
+                    Act("শেয়ার", Modifier.weight(1f)) { shareText(context, text) }
+                    Act("সেভ", Modifier.weight(1f)) {
                         onSave(HistItem(System.currentTimeMillis(), question, out.value, "", "", out.steps, ""))
                         Toast.makeText(context, Lang.ui("আগের হিসাবে সেভ হয়েছে"), Toast.LENGTH_SHORT).show()
                     }
@@ -357,5 +359,27 @@ fun PercentPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
             prefs.edit().remove("pc$tab").apply()
             v = read(tab)
         }
+    }
+}
+
+/** পাতার নিজের ভাষা: খোলা থাকলে চালু, বের হলে অ্যাপের ভাষায় ফেরে */
+@Composable
+internal fun PageLanguage(prefs: android.content.SharedPreferences, key: String) {
+    DisposableEffect(Unit) {
+        Lang.pageEn = if (prefs.contains(key)) prefs.getBoolean(key, false) else null
+        onDispose { Lang.pageEn = null }
+    }
+}
+
+/** হেডারের ডানের ভাষা সুইচ (.cllang) */
+@Composable
+internal fun LangPill(prefs: android.content.SharedPreferences, key: String) {
+    Row(
+        Modifier.height(24.dp).clip(RoundedCornerShape(8.dp)).background(Theme.p.key)
+            .clickable { val v = !Lang.en; Lang.pageEn = v; prefs.edit().putBoolean(key, v).apply() }.padding(horizontal = 7.dp),
+        Arrangement.spacedBy(3.dp), Alignment.CenterVertically
+    ) {
+        LineIcon("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18", Theme.p.txt, Modifier.size(11.dp))
+        Text(if (Lang.en) "EN" else "বাং", color = Theme.p.txt, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
     }
 }

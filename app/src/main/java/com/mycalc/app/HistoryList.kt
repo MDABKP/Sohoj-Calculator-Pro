@@ -27,10 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
 
-private val ITEM = Color(0xFF2F3036)
-private val SOFT = Color(0xFF313236)
-private val DIMC = Color(0xFF8E90A0)
-private val ACCC = Color(0xFFF5900A)
+private val ITEM: Color get() = Theme.p.entry
+private val SOFT: Color get() = Theme.p.key
+private val DIMC: Color get() = Theme.p.dim
+private val ACCC: Color get() = Theme.acc
 private val RED = Color(0xFFE8432E)
 private val MONTHS = listOf(
     "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
@@ -112,7 +112,7 @@ fun HistoryList(
                             .padding(top = 8.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(dayLabel(group[0].t), Modifier.weight(1f), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(dayLabel(group[0].t), Modifier.weight(1f), color = Theme.p.txt, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         if (selected != null) Tick(selected.containsAll(group))
                     }
                 }
@@ -125,7 +125,7 @@ fun HistoryList(
     }
 }
 
-private val PANELC = Color(0xFF1B1C22)
+private val PANELC: Color get() = Theme.p.panel
 
 @Composable
 private fun Header(
@@ -139,13 +139,13 @@ private fun Header(
             Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(ACCC)
                 .clickable { if (selected != null) onSelect(null) else actions.close() },
             Alignment.Center
-        ) { Clock(Modifier.size(16.dp), Color.White) }
+        ) { Clock(Modifier.size(16.dp), Theme.p.txt) }
         Spacer(Modifier.width(8.dp))
         if (selected == null) {
-            Text("আগের হিসাব", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("আগের হিসাব", color = Theme.p.txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text("${items.size} টি", Modifier.padding(start = 8.dp).weight(1f), color = DIMC, fontSize = 13.sp)
         } else {
-            Text("${selected.size} টি নির্বাচিত", Modifier.weight(1f), color = Color.White, fontSize = 14.sp, maxLines = 1)
+            Text("${selected.size} টি নির্বাচিত", Modifier.weight(1f), color = Theme.p.txt, fontSize = 14.sp, maxLines = 1)
             Small(if (selected.size == items.size) "বাদ" else "সব") {
                 onSelect(if (selected.size == items.size) emptySet() else items.toSet())
             }
@@ -172,7 +172,7 @@ private fun Small(label: String, onClick: () -> Unit) {
         label,
         Modifier.clip(RoundedCornerShape(9.dp)).background(SOFT).clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 5.dp),
-        color = Color.White, fontSize = 13.sp
+        color = Theme.p.txt, fontSize = 13.sp
     )
 }
 
@@ -260,10 +260,10 @@ private fun Entry(
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 Row(Modifier.fillMaxWidth()) {
-                    Text(clock(item.t), color = Color.White, fontSize = 13.sp)
+                    Text(clock(item.t), color = Theme.p.txt, fontSize = 13.sp)
                     Text(
                         fmtExpr(item.e), Modifier.weight(1f).padding(start = 10.dp),
-                        color = Color(0xFFDFDFE1), fontSize = 16.sp,
+                        color = Theme.p.txt, fontSize = 16.sp,
                         fontWeight = FontWeight.Medium, textAlign = TextAlign.End
                     )
                 }

@@ -1,5 +1,11 @@
 package com.mycalc.app
 
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -117,6 +123,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Lang.load(this)
+        Theme.load(this)
+        Cfg.load(this)
         prefs.getString("cur", null)?.let { engine.restore(it) }
         engine.toast = { Toast.makeText(this, Lang.ui(it), Toast.LENGTH_SHORT).show() }
         hist = HistItem.decode(prefs.getString("hist", "") ?: "")
@@ -124,6 +132,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             // ফোনের ফন্ট সাইজ যাই হোক, নকশা একই থাকবে
             val d = LocalDensity.current
+            // ফোনের উপর-নিচের বার থিমের রঙে
+            SideEffect {
+                val t = Theme.p
+                window.statusBarColor = t.bg.toArgb()
+                window.navigationBarColor = t.bg.toArgb()
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = t.light
+                    isAppearanceLightNavigationBars = t.light
+                }
+            }
             CompositionLocalProvider(LocalDensity provides Density(d.density, 1f)) {
                 BackHandler {
                     if (menuOpen) menuOpen = false
@@ -145,6 +163,18 @@ class MainActivity : ComponentActivity() {
     private fun CalculatorScreen() {
         var screen by remember { mutableStateOf(engine.screen()) }
         fun refresh() { screen = engine.screen(); save() }
+        // কমার ধরন বদলালে পর্দার লেখা নতুন করে সাজানো
+        LaunchedEffect(Cfg.cg) { screen = engine.screen() }
+        val rise = remember { Animatable(1f) }
+        var riseFrom by remember { mutableStateOf(26) }
+        val scope = rememberCoroutineScope()
+        fun move(k: String) {
+            val back = k == "back"
+            if (k == "C" || (k == "=" && Cfg.rpe) || (back && Cfg.rpb)) {
+                riseFrom = if (back) 12 else 26
+                scope.launch { rise.snapTo(0f); rise.animateTo(1f, tween(if (back) 200 else 350)) }
+            }
+        }
         val actions = HistActions(
             close = { toggleHist(false) },
             use = { engine.use(it); toggleHist(false); refresh() },
@@ -155,9 +185,9 @@ class MainActivity : ComponentActivity() {
         BoxWithConstraints(Modifier.fillMaxSize().background(BG).systemBarsPadding(), Alignment.TopCenter) {
             val padHeight by animateDpAsState(if (histOpen) 0.dp else maxHeight * 0.6f, tween(300), label = "pad")
             Column(Modifier.widthIn(max = 480.dp).fillMaxSize()) {
-                Display(screen, actions, Modifier.weight(1f)) { engine.paste(it); refresh() }
+                Display(screen, actions, Modifier.weight(1f), { Modifier.graphicsLayer { translationY = (1 - rise.value) * riseFrom.dp.toPx(); alpha = rise.value } }) { engine.paste(it); refresh() }
                 Box(Modifier.fillMaxWidth().height(padHeight).clipToBounds()) {
-                    if (padHeight > 1.dp) Pad(Modifier.fillMaxSize()) { engine.press(it); refresh() }
+                    if (padHeight > 1.dp) Pad(Modifier.fillMaxSize()) { engine.press(it); refresh(); move(it) }
                 }
             }
             if (removed.isNotEmpty()) UndoBar(Modifier.align(Alignment.BottomCenter))
@@ -190,9 +220,9 @@ class MainActivity : ComponentActivity() {
         AlertDialog(
             onDismissRequest = { confirm = false },
             containerColor = PANEL,
-            title = { Text(if (all) "সব হিসাব মুছবেন?" else "নির্বাচিত হিসাব মুছবেন?", color = Color.White) },
+            title = { Text(if (all) "সব হিসাব মুছবেন?" else "নির্বাচিত হিসাব মুছবেন?", color = Theme.p.txt) },
             text = { Text("${sel.size}টি হিসাব মুছে যাবে। মুছে ফেলার পর কিছুক্ষণ ‘ফিরিয়ে আনুন’ বাটন পাবেন।", color = DIM) },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("বাতিল", color = Color.White) } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("বাতিল", color = Theme.p.txt) } },
             confirmButton = {
                 TextButton(onClick = { confirm = false; delete(sel.toList()) }) {
                     Text(if (all) "সব মুছুন" else "মুছুন", color = Color(0xFFFF6B5E))
@@ -203,7 +233,7 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
-    private fun Display(s: Engine.Screen, actions: HistActions, modifier: Modifier, onPaste: (String) -> Unit) {
+    private fun Display(s: Engine.Screen, actions: HistActions, modifier: Modifier, motion: () -> Modifier, onPaste: (String) -> Unit) {
         var menu by remember { mutableStateOf(false) }
         val clip = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val swipe = with(LocalDensity.current) { 28.dp.toPx() }
@@ -252,8 +282,8 @@ class MainActivity : ComponentActivity() {
             Line(s.sub, 30f, 30f, DIM, FontWeight.Normal, Modifier.height(48.dp))
             Box {
                 Line(
-                    s.main, if (histOpen) 56f else 76f, 36f, Color.White, FontWeight.Medium,
-                    Modifier.padding(top = 6.dp).height(if (histOpen) 64.dp else 87.dp).combinedClickable(
+                    s.main, if (histOpen) 56f else 76f, 36f, Theme.p.txt, FontWeight.Medium,
+                    motion().padding(top = 6.dp).height(if (histOpen) 64.dp else 87.dp).combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
@@ -351,14 +381,18 @@ class MainActivity : ComponentActivity() {
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             current(k)
         }
-        val brush = if (pressed) SolidColor(ACC) else gradient(k) ?: SolidColor(KEY)
+        val lit = pressed && Cfg.flash
+        val context = LocalContext.current
+        val brush = if (lit) SolidColor(ACC) else Theme.keyBrush(k)
         Box(
             modifier.scale(scale).background(brush, RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = if (pressed && !lit) .18f else 0f), RoundedCornerShape(16.dp))
                 .semantics { role = Role.Button; onClick { tap(); true } }
                 .pointerInput(k) {
                     awaitEachGesture {
                         awaitFirstDown()
                         pressed = true
+                        Feedback.tap(context)
                         tap() // আগের অ্যাপের মতো আঙুল ছোঁয়ামাত্র
                         waitForUpOrCancellation()
                         scope.launch { delay(100); pressed = false }
@@ -366,29 +400,13 @@ class MainActivity : ComponentActivity() {
                 },
             Alignment.Center
         ) {
-            Text(if (k == "back") "⌫" else k, color = Color.White, fontSize = if (k.startsWith("m")) 28.sp else 34.sp)
+            Text(if (k == "back") "⌫" else k, color = if (lit) Color.White else Theme.keyText(k), fontSize = if (k.startsWith("m")) 28.sp else 34.sp)
         }
     }
 }
 
-private val BG = Color(0xFF14151A)
-private val PANEL = Color(0xFF1B1C22)
-private val KEY = Color(0xFF33343A)
-private val DIM = Color(0xFF8E90A0)
-private val ACC = Color(0xFFF5900A)
-
-/** "cmix" থিমের রঙিন বোতাম */
-private fun gradient(k: String): Brush? {
-    val (a, b) = when (k) {
-        "mc", "m+", "m-", "mr" -> 0xFF4FD8E8 to 0xFF13A6C4
-        "C" -> 0xFFFF8A78 to 0xFFE8432E
-        "back" -> 0xFFA7ACB8 to 0xFF6B707C
-        "÷" -> 0xFFB28BFF to 0xFF7A4DF0
-        "×" -> 0xFF5CB0FF to 0xFF2A7DE8
-        "−" -> 0xFF5FE08A to 0xFF22B455
-        "+" -> 0xFFFFA24A to 0xFFF5700A
-        "=" -> 0xFFFFA24A to 0xFFE84A8A
-        else -> return null
-    }
-    return Brush.linearGradient(listOf(Color(a), Color(b)))
-}
+private val BG: Color get() = Theme.p.bg
+private val PANEL: Color get() = Theme.p.panel
+private val KEY: Color get() = Theme.p.key
+private val DIM: Color get() = Theme.p.dim
+private val ACC: Color get() = Theme.acc

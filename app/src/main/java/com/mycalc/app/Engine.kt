@@ -106,7 +106,8 @@ private fun jsNum(x: Double): String {
 /** লাখ-কোটি পদ্ধতিতে কমা */
 fun fmtNum(s: String): String {
     val p = s.split(".").toMutableList()
-    p[0] = p[0].replace(Regex("\\B(?=(\\d\\d)*\\d{3}(?!\\d))"), ",")
+    val group = if (Cfg.cg == "intl") "\\B(?=(\\d{3})+(?!\\d))" else "\\B(?=(\\d\\d)*\\d{3}(?!\\d))"
+    p[0] = p[0].replace(Regex(group), ",")
     return p.joinToString(".")
 }
 

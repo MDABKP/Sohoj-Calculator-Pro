@@ -196,18 +196,18 @@ fun AboutPage(version: String, onBack: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             AppIcon(Modifier.size(52.dp).shadow(6.dp, RoundedCornerShape(13.dp)).clip(RoundedCornerShape(13.dp)))
             Spacer(Modifier.height(8.dp))
-            Text("Sohoj Calculator", color = Theme.p.txt, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Pill("সংস্করণ $version", DIM_C, Modifier.padding(top = 6.dp), 12, 3)
+            Text("Sohoj Calculator", color = Theme.p.txt, fontSize = 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
+            Pill("সংস্করণ $version", DIM_C, Modifier.padding(top = 6.dp), 13, 4, 14)
             UpdateSection(version)
             if (StartTime.text.isNotEmpty()) {
                 Text(StartTime.text, Modifier.padding(top = 2.dp), color = DIM_C, fontSize = 12.5.sp, textAlign = TextAlign.Center)
             }
             AboutBox(Modifier.padding(top = 10.dp)) {
-                Text("তৈরি করেছেন", color = DIM_C, fontSize = 12.sp)
-                Text("আব্দুল কাদের", color = ACC_C, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                if (!Lang.en) Text("ABDUL KADER", color = DIM_C, fontSize = 11.sp, letterSpacing = 3.sp)
+                Text("তৈরি করেছেন", color = DIM_C, fontSize = 12.sp, lineHeight = 14.sp)
+                Text("আব্দুল কাদের", Modifier.padding(top = 2.dp), color = ACC_C, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+                if (!Lang.en) Text("ABDUL KADER", Modifier.padding(top = 2.dp), color = DIM_C, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 3.sp)
                 Box(Modifier.padding(top = 10.dp, bottom = 10.dp).size(48.dp, 1.dp).background(Color(0xB3878796)))
-                Text("কোডিং সহায়তা · Claude AI", color = DIM_C, fontSize = 12.sp)
+                Text("কোডিং সহায়তা · Claude AI", color = DIM_C, fontSize = 12.sp, lineHeight = 14.sp)
             }
             AboutBox(Modifier.padding(top = 26.dp)) {
                 Text("বাংলা ক্যালকুলেটর, সাথে কাপড়, কাঠ, বয়স ও ইউনিট রূপান্তরের হিসাব।", color = Theme.p.txt, fontSize = 14.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
@@ -256,6 +256,8 @@ private fun UpdateSection(version: String) {
     }
     if (u.message.isNotEmpty()) {
         Text(u.message, Modifier.padding(top = 8.dp), color = DIM_C, fontSize = 13.sp, textAlign = TextAlign.Center)
+    } else if (u.found == 0) {
+        Spacer(Modifier.height(8.dp))
     }
     if (u.found > 0) {
         SmallButton(u.button, IC_DOWNLOAD, Color.White, fill = ACC_C, border = ACC_C, enabled = !u.downloading) { u.install(context) }
@@ -272,7 +274,7 @@ private fun SmallButton(
     Row(
         Modifier.padding(top = 10.dp).height(26.dp).alpha(if (enabled) 1f else .55f).clip(shape)
             .background(fill).border(1.dp, border, shape)
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 9.dp),
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
@@ -284,11 +286,11 @@ private fun SmallButton(
 }
 
 @Composable
-private fun Pill(text: String, color: Color, modifier: Modifier, x: Int = 11, y: Int = 5) {
+private fun Pill(text: String, color: Color, modifier: Modifier, x: Int = 12, y: Int = 6, line: Int = 17) {
     Text(
         text,
         modifier.border(1.dp, Color(0x99878796), RoundedCornerShape(20.dp)).padding(horizontal = x.dp, vertical = y.dp),
-        color = color, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center
+        color = color, fontSize = 12.sp, lineHeight = line.sp, textAlign = TextAlign.Center
     )
 }
 

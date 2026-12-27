@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -95,10 +94,11 @@ fun HistoryList(
         layout(c.maxWidth, c.maxHeight) { p.place(-x, -x) }
     }.padding(horizontal = 16.dp)
     if (items.isEmpty()) {
-        Column(wide.fillMaxWidth(), Arrangement.Center, Alignment.CenterHorizontally) {
+        Column(wide.fillMaxWidth(), Arrangement.Top, Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(40.dp))
             LineIcon(CLOCK, DIMC.copy(alpha = .5f), Modifier.size(44.dp).clickable { actions.close() })
             Spacer(Modifier.height(10.dp))
-            Text("এখনো কোনো হিসাব নেই", color = DIMC, textAlign = TextAlign.Center)
+            Text("এখনো কোনো হিসাব নেই", color = DIMC, fontSize = 16.sp, textAlign = TextAlign.Center)
             Text("= চাপলে হিসাব এখানে জমা হবে", Modifier.padding(top = 4.dp), color = DIMC.copy(alpha = .7f), fontSize = 12.sp)
         }
         return
@@ -139,7 +139,7 @@ fun HistoryList(
                             .padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(dayLabel(group[0].t), color = Theme.p.txt, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text(dayLabel(group[0].t), color = Theme.p.txt, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
                         if (selected != null) GroupTick(group, selected, 20)
                     }
                 }
@@ -212,8 +212,8 @@ private fun Header(
         Spacer(Modifier.width(14.dp))
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             if (selected == null) {
-                Text("আগের হিসাব", color = Theme.p.txt, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                Text("${items.size} টি", Modifier.padding(start = 8.dp).offset(y = (-2).dp), color = DIMC, fontSize = 14.sp, maxLines = 1)
+                Text("আগের হিসাব", Modifier.alignByBaseline(), color = Theme.p.txt, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text("${items.size} টি", Modifier.alignByBaseline().padding(start = 8.dp), color = DIMC, fontSize = 14.sp, maxLines = 1)
             } else {
                 Text("${selected.size} টি নির্বাচিত", color = Theme.p.txt, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Small(if (selected.size == items.size) "বাদ" else "সব") {
@@ -226,17 +226,18 @@ private fun Header(
         Box {
             Box(
                 Modifier.size(28.dp).alpha(if (selected != null && count == 0) .45f else 1f)
-                    .then(if (count > 0) Modifier.background(RED, RoundedCornerShape(9.dp)) else Modifier.boxed(9))
+                    .then(if (selected != null) Modifier.background(RED, RoundedCornerShape(9.dp)) else Modifier.boxed(9))
                     .clip(RoundedCornerShape(9.dp))
                     .clickable {
                         if (selected == null) onSelect(emptySet())
                         else if (count > 0) actions.askDelete()
                     },
                 Alignment.Center
-            ) { LineIcon(TRASH, if (count > 0) Color.White else Color(0xFFFF6B5E), Modifier.size(16.dp)) }
+            ) { LineIcon(TRASH, if (selected != null) Color.White else Color(0xFFFF6B5E), Modifier.size(16.dp)) }
             if (count > 0) {
                 Box(
-                    Modifier.align(Alignment.TopEnd).offset(8.dp, (-8).dp).height(16.dp).widthIn(min = 16.dp)
+                    Modifier.align(Alignment.TopEnd).offset(9.5.dp, (-8.5).dp)
+                        .background(RED, CircleShape).padding(1.5.dp).height(16.dp).widthIn(min = 16.dp)
                         .background(Color.White, CircleShape).padding(horizontal = 3.dp),
                     Alignment.Center
                 ) { Text("$count", color = RED, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold) }
@@ -290,7 +291,7 @@ private fun Entry(
                     .clickable { setSwiped(null); actions.delete(listOf(item)) }
                     .padding(end = 26.dp),
                 Alignment.CenterEnd
-            ) { Icon(Icons.Default.Delete, "মুছুন", tint = Color.White) }
+            ) { LineIcon(TRASH, Color.White, Modifier.size(24.dp)) }
         }
         Row(
             Modifier.fillMaxWidth()
@@ -319,7 +320,7 @@ private fun Entry(
                     },
                     onLongClick = { if (selected == null) menu = true }
                 )
-                .padding(start = if (selected != null) 14.dp else 13.dp, end = 13.dp, top = 8.dp, bottom = 9.dp),
+                .padding(start = 15.dp, end = 15.dp, top = 8.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (selected != null) {
@@ -339,7 +340,7 @@ private fun Entry(
                     )
                     Text(
                         fmtExpr(item.e), Modifier.alignByBaseline().weight(1f).padding(start = 10.dp),
-                        color = Theme.p.txt, fontSize = 16.sp, lineHeight = 20.sp,
+                        color = Theme.p.txt, fontSize = 16.sp, lineHeight = 19.sp,
                         fontWeight = FontWeight.Medium, textAlign = TextAlign.End
                     )
                 }

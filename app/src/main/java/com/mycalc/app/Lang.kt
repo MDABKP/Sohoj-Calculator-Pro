@@ -29,9 +29,8 @@ object Lang {
         bnNum = p.getBoolean("bnNum", false)
     }
 
-    // ইংরেজি বেছে নিলে বাংলা সংখ্যা বন্ধ হয় (পুরোনো অ্যাপের মতো)
-    fun setEnglish(value: Boolean) = save(value, bnNum && !value)
-    fun setBnNumbers(value: Boolean) = save(en, value && !en)
+    fun setEnglish(value: Boolean) = save(value, bnNum)
+    fun setBnNumbers(value: Boolean) = save(en, value)
 
     private fun save(e: Boolean, b: Boolean) {
         en = e
@@ -41,12 +40,15 @@ object Lang {
 
     /** পর্দায় দেখানোর লেখা */
     fun ui(s: String): String = when {
-        en -> english(s)
-        bnNum -> buildString { s.forEach { append(if (it in '0'..'9') '০' + (it - '0') else it) } }
-        else -> s
+        en -> digits(english(s))
+        else -> digits(s)
     }
 
+    private fun digits(s: String): String =
+        if (!bnNum) s else buildString { s.forEach { append(if (it in '0'..'9') '০' + (it - '0') else it) } }
+
     private fun english(s: String): String {
+        SETTINGS_EN[s]?.let { return it }
         EN[s]?.let { return it }
         for ((pattern, make) in RULES) pattern.matchEntire(s)?.let { return make(it.groupValues) }
         return s
@@ -335,3 +337,35 @@ fun Text(
     if (textAlign != null) merged = merged.merge(TextStyle(textAlign = textAlign))
     BasicText(Lang.ui(text), modifier, merged, maxLines = maxLines, softWrap = softWrap)
 }
+
+// সেটিংস পেজের ইংরেজি, পুরোনো অ্যাপ থেকে
+private val SETTINGS_EN = mapOf(
+    "সেটিংস" to "Settings",
+    "সাউন্ড ও ভাইব্রেশন" to "Sound & Vibration",
+    "অ্যানিমেশন" to "Animations",
+    "স্টার্টআপ · মেনু · ফলাফল · মুছা" to "Startup · Menu · Result · Delete",
+    "স্টার্টআপ অ্যানিমেশন" to "Startup animation",
+    "কি বসা" to "Keys drop",
+    "ফুল ফোটা" to "Flower bloom",
+    "রূপান্তর" to "Morph",
+    "লোগো" to "Logo",
+    "বন্ধ" to "Off",
+    "মেনু মোশন" to "Menu motion",
+    "কী ইফেক্ট" to "Key effects",
+    "কী ইফেক্ট · কালার" to "Key effects · Color",
+    "বাটন চাপলে রঙ ঝলকাবে" to "Buttons flash a color when pressed",
+    "= চাপলে ফলাফল ওপরে উঠে আসবে" to "The result slides up when you press =",
+    "⌫ চাপলে সংখ্যা মুছার নড়াচড়া দেখাবে" to "Shows a motion when ⌫ deletes digits",
+    "ভাষা · বাংলা সংখ্যা" to "Language · Bengali digits",
+    "বাংলা সংখ্যা" to "Bengali digits",
+    "লাখ-কোটি" to "Lakh-crore",
+    "ডিফল্ট সেটিংসে ফেরান" to "Reset to default settings",
+    "কাঠের ঠোকার মতো, ছোট ও স্পষ্ট" to "Like a wooden tap, short and clear",
+    "যান্ত্রিক কিবোর্ডের ক্লিকি খট" to "Clicky mechanical-keyboard clack",
+    "মোলায়েম কিবোর্ডের মতো" to "Like a gentle keyboard",
+    "নিচ থেকে উঠে যাওয়া নরম সুর" to "Soft tone rising upward",
+    "ছোট ঘণ্টির টুং" to "A small bell's ting",
+    "যান্ত্রিক" to "Mechanical",
+    "সুরেলা" to "Melodic",
+    "নরম" to "Soft"
+)

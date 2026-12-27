@@ -182,7 +182,7 @@ fun AboutPage(version: String, onBack: () -> Unit) {
             .clickable(remember { MutableInteractionSource() }, null) {},
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(KEY_C).clickable(onClick = onBack), Alignment.Center) {
                 LineIcon("M15 5l-7 7 7 7", Theme.p.txt, Modifier.size(24.dp))
             }
@@ -193,11 +193,11 @@ fun AboutPage(version: String, onBack: () -> Unit) {
             Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             AppIcon(Modifier.size(52.dp).shadow(6.dp, RoundedCornerShape(13.dp)).clip(RoundedCornerShape(13.dp)))
             Spacer(Modifier.height(8.dp))
             Text("Sohoj Calculator", color = Theme.p.txt, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Pill("সংস্করণ $version", DIM_C, Modifier.padding(top = 6.dp))
+            Pill("সংস্করণ $version", DIM_C, Modifier.padding(top = 6.dp), 12, 3)
             UpdateSection(version)
             if (StartTime.text.isNotEmpty()) {
                 Text(StartTime.text, Modifier.padding(top = 2.dp), color = DIM_C, fontSize = 12.5.sp, textAlign = TextAlign.Center)
@@ -206,11 +206,11 @@ fun AboutPage(version: String, onBack: () -> Unit) {
                 Text("তৈরি করেছেন", color = DIM_C, fontSize = 12.sp)
                 Text("আব্দুল কাদের", color = ACC_C, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 if (!Lang.en) Text("ABDUL KADER", color = DIM_C, fontSize = 11.sp, letterSpacing = 3.sp)
-                Box(Modifier.padding(top = 10.dp, bottom = 10.dp).size(48.dp, 1.dp).background(DIM_C.copy(alpha = .7f)))
+                Box(Modifier.padding(top = 10.dp, bottom = 10.dp).size(48.dp, 1.dp).background(Color(0xB3878796)))
                 Text("কোডিং সহায়তা · Claude AI", color = DIM_C, fontSize = 12.sp)
             }
             AboutBox(Modifier.padding(top = 26.dp)) {
-                Text("বাংলা ক্যালকুলেটর, সাথে কাপড়, কাঠ, বয়স ও ইউনিট রূপান্তরের হিসাব।", color = Theme.p.txt, fontSize = 14.sp, textAlign = TextAlign.Center)
+                Text("বাংলা ক্যালকুলেটর, সাথে কাপড়, কাঠ, বয়স ও ইউনিট রূপান্তরের হিসাব।", color = Theme.p.txt, fontSize = 14.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -284,11 +284,11 @@ private fun SmallButton(
 }
 
 @Composable
-private fun Pill(text: String, color: Color, modifier: Modifier) {
+private fun Pill(text: String, color: Color, modifier: Modifier, x: Int = 11, y: Int = 5) {
     Text(
         text,
-        modifier.border(1.dp, color.copy(alpha = .5f), RoundedCornerShape(50)).padding(horizontal = 11.dp, vertical = 5.dp),
-        color = color, fontSize = 12.sp, textAlign = TextAlign.Center
+        modifier.border(1.dp, Color(0x99878796), RoundedCornerShape(20.dp)).padding(horizontal = x.dp, vertical = y.dp),
+        color = color, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center
     )
 }
 

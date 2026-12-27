@@ -17,6 +17,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -85,12 +88,18 @@ fun HistoryList(
     actions: HistActions,
     modifier: Modifier
 ) {
+    // পুরোনো অ্যাপের মতো: তালিকা দুই পাশে ৬dp চওড়া ও ৬dp উপরে
+    val wide = modifier.layout { m, c ->
+        val x = 6.dp.roundToPx()
+        val p = m.measure(c.copy(minWidth = c.maxWidth + 2 * x, maxWidth = c.maxWidth + 2 * x, minHeight = c.maxHeight + x, maxHeight = c.maxHeight + x))
+        layout(c.maxWidth, c.maxHeight) { p.place(-x, -x) }
+    }.padding(horizontal = 16.dp)
     if (items.isEmpty()) {
-        Column(modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterHorizontally) {
-            Clock(Modifier.size(44.dp).clickable { actions.close() }, DIMC.copy(alpha = .5f))
+        Column(wide.fillMaxWidth(), Arrangement.Center, Alignment.CenterHorizontally) {
+            LineIcon(CLOCK, DIMC.copy(alpha = .5f), Modifier.size(44.dp).clickable { actions.close() })
             Spacer(Modifier.height(10.dp))
             Text("এখনো কোনো হিসাব নেই", color = DIMC, textAlign = TextAlign.Center)
-            Text("= চাপলে হিসাব এখানে জমা হবে", color = DIMC.copy(alpha = .7f), fontSize = 12.sp)
+            Text("= চাপলে হিসাব এখানে জমা হবে", Modifier.padding(top = 4.dp), color = DIMC.copy(alpha = .7f), fontSize = 12.sp)
         }
         return
     }
@@ -99,23 +108,39 @@ fun HistoryList(
     val groups = items.groupBy { dayKey(cal(it.t)) }.values.toList()
     // নতুন হিসাব নিচে থাকে, তাই খুললে নিচে দেখায়
     LaunchedEffect(Unit) { state.scrollToItem(items.size + groups.size) }
+    // দিনের শিরোনাম উপরে চলে গেলে হেডারের নিচে সেই তারিখ দেখায়
+    val gone = with(LocalDensity.current) { 22.dp.toPx() }
+    val current by remember(items) {
+        derivedStateOf {
+            var start = 0
+            var found: List<HistItem>? = null
+            for (g in groups) {
+                val at = state.firstVisibleItemIndex - start
+                if (at in 0..g.size) {
+                    if (at > 0 || state.firstVisibleItemScrollOffset > gone) found = g
+                    break
+                }
+                start += g.size + 1
+            }
+            found
+        }
+    }
 
-    Column(modifier.fillMaxWidth()) {
+    Column(wide.fillMaxWidth()) {
         Header(items, selected, onSelect, actions)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state, verticalArrangement = Arrangement.Bottom) {
+        DateChip(current, selected, onSelect)
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state) {
             groups.forEach { group ->
-                stickyHeader {
+                item {
                     Row(
-                        Modifier.fillMaxWidth().background(PANELC)
-                            .clickable(enabled = selected != null) {
-                                val s = selected ?: emptySet()
-                                onSelect(if (s.containsAll(group)) s - group.toSet() else s + group)
-                            }
-                            .padding(top = 8.dp, bottom = 6.dp),
+                        Modifier.fillMaxWidth()
+                            .clickable(enabled = selected != null) { toggleGroup(group, selected, onSelect) }
+                            .padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(dayLabel(group[0].t), Modifier.weight(1f), color = Theme.p.txt, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        if (selected != null) Tick(selected.containsAll(group))
+                        Text(dayLabel(group[0].t), color = Theme.p.txt, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+                        if (selected != null) GroupTick(group, selected, 20)
                     }
                 }
                 this.items(group.size) { i ->
@@ -127,7 +152,48 @@ fun HistoryList(
     }
 }
 
-private val PANELC: Color get() = Theme.p.panel
+private const val TRASH = "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"
+private const val BACK_CLOCK = "M12 8l0 4l2 2 M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"
+private const val CLOCK = "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0 M12 6v6l4 2"
+
+private fun toggleGroup(group: List<HistItem>, selected: Set<HistItem>?, onSelect: (Set<HistItem>?) -> Unit) {
+    val s = selected ?: return
+    onSelect(if (s.containsAll(group)) s - group.toSet() else s + group)
+}
+
+@Composable
+private fun DateChip(group: List<HistItem>?, selected: Set<HistItem>?, onSelect: (Set<HistItem>?) -> Unit) {
+    Row(
+        Modifier.padding(start = 2.dp, top = 2.dp).fillMaxWidth().height(22.dp)
+            .clickable(enabled = selected != null && group != null) { toggleGroup(group!!, selected, onSelect) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (group != null) {
+            Text(dayLabel(group[0].t), color = Theme.p.txt, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (selected != null) GroupTick(group, selected, 16)
+        }
+    }
+}
+
+/** দিনের সব বাছাই হলে টিক, কিছু হলে দাগ */
+@Composable
+private fun GroupTick(group: List<HistItem>, selected: Set<HistItem>, side: Int) {
+    val all = selected.containsAll(group)
+    val some = group.any { it in selected }
+    val shape = RoundedCornerShape((side * .3f).dp)
+    Box(
+        Modifier.padding(start = 10.dp).size(side.dp).clip(shape).background(if (all) ACCC else Color.Transparent)
+            .border(if (side > 16) 2.dp else 1.5.dp, if (some) ACCC else DIMC, shape),
+        Alignment.Center
+    ) {
+        if (all) Icon(Icons.Default.Check, null, Modifier.size((side * .75f).dp), tint = Color.White)
+        else if (some) Box(Modifier.size((side - 10).dp, 2.dp).background(ACCC))
+    }
+}
+
+private fun Modifier.boxed(radius: Int) = this
+    .background(Theme.p.memory, RoundedCornerShape(radius.dp))
+    .border(1.dp, Theme.p.line, RoundedCornerShape(radius.dp))
 
 @Composable
 private fun Header(
@@ -136,66 +202,66 @@ private fun Header(
     onSelect: (Set<HistItem>?) -> Unit,
     actions: HistActions
 ) {
-    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 2.dp, end = 2.dp, top = 4.dp).fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(ACCC)
+            Modifier.size(24.dp).clip(RoundedCornerShape(8.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFFFA24A), Color(0xFFF5700A))))
                 .clickable { if (selected != null) onSelect(null) else actions.close() },
             Alignment.Center
-        ) { Clock(Modifier.size(16.dp), Theme.p.txt) }
-        Spacer(Modifier.width(8.dp))
-        if (selected == null) {
-            Text("আগের হিসাব", color = Theme.p.txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text("${items.size} টি", Modifier.padding(start = 8.dp).weight(1f), color = DIMC, fontSize = 13.sp)
-        } else {
-            Text("${selected.size} টি নির্বাচিত", Modifier.weight(1f), color = Theme.p.txt, fontSize = 14.sp, maxLines = 1)
-            Small(if (selected.size == items.size) "বাদ" else "সব") {
-                onSelect(if (selected.size == items.size) emptySet() else items.toSet())
+        ) { LineIcon(BACK_CLOCK, Color.White, Modifier.size(15.dp)) }
+        Spacer(Modifier.width(14.dp))
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            if (selected == null) {
+                Text("আগের হিসাব", color = Theme.p.txt, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text("${items.size} টি", Modifier.padding(start = 8.dp).offset(y = (-2).dp), color = DIMC, fontSize = 14.sp, maxLines = 1)
+            } else {
+                Text("${selected.size} টি নির্বাচিত", color = Theme.p.txt, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Small(if (selected.size == items.size) "বাদ" else "সব") {
+                    onSelect(if (selected.size == items.size) emptySet() else items.toSet())
+                }
+                Small("বাতিল") { onSelect(null) }
             }
-            Spacer(Modifier.width(6.dp))
-            Small("বাতিল") { onSelect(null) }
-            Spacer(Modifier.width(6.dp))
         }
-        Box(
-            Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(SOFT)
-                .clickable {
-                    if (selected == null) onSelect(emptySet())
-                    else if (selected.isNotEmpty()) actions.askDelete()
-                },
-            Alignment.Center
-        ) {
-            Icon(Icons.Default.Delete, "মুছুন", Modifier.size(17.dp), tint = Color(0xFFFF6B5E))
+        val count = selected?.size ?: 0
+        Box {
+            Box(
+                Modifier.size(28.dp).alpha(if (selected != null && count == 0) .45f else 1f)
+                    .then(if (count > 0) Modifier.background(RED, RoundedCornerShape(9.dp)) else Modifier.boxed(9))
+                    .clip(RoundedCornerShape(9.dp))
+                    .clickable {
+                        if (selected == null) onSelect(emptySet())
+                        else if (count > 0) actions.askDelete()
+                    },
+                Alignment.Center
+            ) { LineIcon(TRASH, if (count > 0) Color.White else Color(0xFFFF6B5E), Modifier.size(16.dp)) }
+            if (count > 0) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).offset(8.dp, (-8).dp).height(16.dp).widthIn(min = 16.dp)
+                        .background(Color.White, CircleShape).padding(horizontal = 3.dp),
+                    Alignment.Center
+                ) { Text("$count", color = RED, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold) }
+            }
         }
     }
 }
 
 @Composable
 private fun Small(label: String, onClick: () -> Unit) {
-    Text(
-        label,
-        Modifier.clip(RoundedCornerShape(9.dp)).background(SOFT).clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        color = Theme.p.txt, fontSize = 13.sp
-    )
+    Box(
+        Modifier.padding(start = 8.dp).height(28.dp).widthIn(min = 32.dp).boxed(9).clip(RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick).padding(horizontal = 9.dp),
+        Alignment.Center
+    ) { Text(label, color = Theme.p.txt, fontSize = 13.sp, maxLines = 1) }
 }
 
 @Composable
 private fun Tick(on: Boolean) {
     Box(
-        Modifier.size(20.dp).clip(RoundedCornerShape(6.dp))
+        Modifier.size(22.dp).clip(RoundedCornerShape(7.dp))
             .background(if (on) ACCC else Color.Transparent)
-            .border(2.dp, if (on) ACCC else DIMC, RoundedCornerShape(6.dp)),
+            .border(2.dp, if (on) ACCC else DIMC, RoundedCornerShape(7.dp)),
         Alignment.Center
-    ) { if (on) Icon(Icons.Default.Check, null, Modifier.size(14.dp), tint = Color.White) }
-}
-
-@Composable
-private fun Clock(modifier: Modifier, color: Color) {
-    Canvas(modifier) {
-        val w = size.minDimension
-        drawCircle(color, w * .42f, style = androidx.compose.ui.graphics.drawscope.Stroke(w * .1f))
-        drawLine(color, center, Offset(center.x, center.y - w * .24f), w * .1f)
-        drawLine(color, center, Offset(center.x + w * .18f, center.y + w * .1f), w * .1f)
-    }
+    ) { if (on) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = Color.White) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -220,7 +286,7 @@ private fun Entry(
     Box(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         if (x < -1f) {
             Box(
-                Modifier.matchParentSize().clip(shape).background(RED)
+                Modifier.matchParentSize().padding(vertical = 1.dp).clip(RoundedCornerShape(13.dp)).background(RED)
                     .clickable { setSwiped(null); actions.delete(listOf(item)) }
                     .padding(end = 26.dp),
                 Alignment.CenterEnd
@@ -253,16 +319,16 @@ private fun Entry(
                     },
                     onLongClick = { if (selected == null) menu = true }
                 )
-                .padding(start = 14.dp, end = 14.dp, top = 7.dp, bottom = 8.dp),
+                .padding(start = if (selected != null) 14.dp else 13.dp, end = 13.dp, top = 8.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (selected != null) {
                 Tick(on)
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(10.dp))
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 Row(Modifier.fillMaxWidth()) {
-                    Text(clock(item.t), color = Theme.p.txt, fontSize = 13.sp)
+                    Text(clock(item.t), Modifier.alignByBaseline(), color = Theme.p.txt, fontSize = 13.sp)
                     // কোন মোডের হিসাব
                     val shopItem = HistMode.isShop(item.t)
                     Text(
@@ -272,15 +338,15 @@ private fun Entry(
                             .padding(horizontal = 6.dp)
                     )
                     Text(
-                        fmtExpr(item.e), Modifier.weight(1f).padding(start = 10.dp),
-                        color = Theme.p.txt, fontSize = 16.sp,
+                        fmtExpr(item.e), Modifier.alignByBaseline().weight(1f).padding(start = 10.dp),
+                        color = Theme.p.txt, fontSize = 16.sp, lineHeight = 20.sp,
                         fontWeight = FontWeight.Medium, textAlign = TextAlign.End
                     )
                 }
-                if (item.x.isNotEmpty()) Text("= " + item.x, color = ACCC, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
-                Text("= " + fmtVal(item.value) + if (item.u.isEmpty()) "" else " " + item.u, color = ACCC, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                if (item.x.isNotEmpty()) Text("= " + item.x, color = Theme.p.txt, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+                Text("= " + fmtVal(item.value) + if (item.u.isEmpty()) "" else " " + item.u, color = Theme.p.txt, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
                 if (item.n.isNotEmpty()) {
-                    Text("নোট: " + fmtExpr(item.n) + " = " + fmtVal(item.value), color = DIMC, fontSize = 13.sp, textAlign = TextAlign.End)
+                    Text("নোট: " + fmtExpr(item.n) + " = " + fmtVal(item.value), color = DIMC, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
                 }
             }
             DropdownMenu(menu, { menu = false }, Modifier.background(Theme.p.key)) {

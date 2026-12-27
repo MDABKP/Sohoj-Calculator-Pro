@@ -27,6 +27,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.Animatable
@@ -141,7 +142,7 @@ fun HistoryList(
     // নতুন হিসাব নিচে থাকে, তাই খুললে নিচে দেখায়
     LaunchedEffect(Unit) { state.scrollToItem(items.size + groups.size) }
     // দিনের শিরোনাম উপরে চলে গেলে হেডারের নিচে সেই তারিখ দেখায়
-    val gone = with(LocalDensity.current) { 22.dp.toPx() }
+    val labelBottom = with(LocalDensity.current) { 8.dp.toPx() }
     val current by remember(items) {
         derivedStateOf {
             var start = 0
@@ -149,7 +150,8 @@ fun HistoryList(
             for (g in groups) {
                 val at = state.firstVisibleItemIndex - start
                 if (at in 0..g.size) {
-                    if (at > 0 || state.firstVisibleItemScrollOffset > gone) found = g
+                    val height = state.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0
+                    if (at > 0 || state.firstVisibleItemScrollOffset >= height - labelBottom) found = g
                     break
                 }
                 start += g.size + 1
@@ -250,10 +252,12 @@ private fun Header(
                 Text("${items.size} টি", Modifier.alignByBaseline().padding(start = 8.dp), color = DIMC, fontSize = 14.sp, maxLines = 1)
             } else {
                 Text("${selected.size} টি নির্বাচিত", color = Theme.p.txt, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Spacer(Modifier.weight(1f))
                 Small(if (selected.size == items.size) "বাদ" else "সব") {
                     onSelect(if (selected.size == items.size) emptySet() else items.toSet())
                 }
                 Small("বাতিল") { onSelect(null) }
+                Spacer(Modifier.width(8.dp))
             }
         }
         val count = selected?.size ?: 0
@@ -415,13 +419,18 @@ private fun Entry(
             // বাঁ পাশে সময়, তার নিচে মোডের ট্যাগ; ডান পাশে হিসাব
             Column(Modifier.alignByBaseline()) {
                 Text(clock(item.t), color = HTXT, fontSize = 13.sp)
-                val shopItem = HistMode.isShop(item.t)
-                Text(
-                    if (shopItem) "দোকান" else "সাধারণ", color = if (shopItem) Theme.acc else Theme.p.dim, fontSize = 10.sp, lineHeight = 13.sp,
-                    modifier = Modifier.padding(top = 3.dp)
-                        .border(1.dp, (if (shopItem) Theme.acc else Theme.p.dim).copy(alpha = .5f), RoundedCornerShape(50))
-                        .padding(horizontal = 6.dp)
-                )
+                // দুই মোডেই একই রং; লেখা বর্ডারের ঠিক মাঝে
+                Box(
+                    Modifier.padding(top = 3.dp).heightIn(min = 16.dp)
+                        .border(1.dp, Theme.p.dim.copy(alpha = .5f), RoundedCornerShape(50))
+                        .padding(horizontal = 7.dp, vertical = 1.dp),
+                    Alignment.Center
+                ) {
+                    Text(
+                        if (HistMode.isShop(item.t)) "দোকান" else "সাধারণ", color = Theme.p.dim, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1,
+                        style = LocalTextStyle.current.copy(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
+                    )
+                }
             }
             Column(Modifier.weight(1f).alignByBaseline().padding(start = 10.dp), horizontalAlignment = Alignment.End) {
                     Text(

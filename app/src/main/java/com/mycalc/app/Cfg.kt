@@ -17,6 +17,7 @@ object Cfg {
     var rpb by mutableStateOf(false)
     var mk by mutableStateOf("normal")
     var cg by mutableStateOf("lakh")
+    var ia by mutableStateOf("logo")
     private var accents by mutableStateOf(emptyMap<String, Long>())
 
     val speed: Float get() = when (mk) { "fast" -> .6f; "slow" -> 1.6f; else -> 1f }
@@ -40,19 +41,20 @@ object Cfg {
         rpb = p.getBoolean("rpb", false)
         mk = p.getString("mk", "normal") ?: "normal"
         cg = p.getString("cg", "lakh") ?: "lakh"
+        ia = p.getString("ia", "logo") ?: "logo"
         accents = THEMES.filter { p.contains("acc_" + it.id) }.associate { it.id to p.getLong("acc_" + it.id, 0) }
     }
 
     fun save() {
         prefs?.edit()?.putBoolean("snd", snd)?.putString("st", st)?.putInt("vol", vol)?.putBoolean("vib", vib)
             ?.putBoolean("flash", flash)?.putBoolean("rpe", rpe)?.putBoolean("rpb", rpb)
-            ?.putString("mk", mk)?.putString("cg", cg)?.apply()
+            ?.putString("mk", mk)?.putString("cg", cg)?.putString("ia", ia)?.apply()
     }
 
     fun reset() {
         prefs?.edit()?.clear()?.apply()
         snd = true; st = "tick"; vol = 60; vib = true; flash = true
-        rpe = true; rpb = false; mk = "normal"; cg = "lakh"
+        rpe = true; rpb = false; mk = "normal"; cg = "lakh"; ia = "logo"
         accents = emptyMap()
         Theme.choose("cmix")
         Lang.setBnNumbers(false)

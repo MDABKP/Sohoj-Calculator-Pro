@@ -66,6 +66,9 @@ private val RULES: List<Pair<Regex, (List<String>) -> String>> = listOf(
 )
 
 private val EN = mapOf(
+    "স্টার্টআপ অ্যানিমেশন" to "Startup animation", "বন্ধ" to "Off", "লোগো" to "Logo", "কি বসা" to "Keys landing",
+    "ফুল ফোটা" to "Bloom", "রূপান্তর" to "Morph", "স্টার্টআপ · মেনু · ফলাফল" to "Startup · Menu · Result",
+    "যান্ত্রিক" to "Mechanical", "নরম" to "Soft", "সুরেলা" to "Melodic",
     "সাউন্ড ও ভাইব্রেশন" to "Sound & vibration",
     "সাউন্ড · ভলিউম · ভাইব্রেশন" to "Sound · Volume · Vibration",
     "সাউন্ড" to "Sound",

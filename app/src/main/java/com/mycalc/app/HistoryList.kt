@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.background
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -272,14 +273,14 @@ private fun Entry(
                     Text("নোট: " + fmtExpr(item.n) + " = " + fmtVal(item.value), color = DIMC, fontSize = 13.sp, textAlign = TextAlign.End)
                 }
             }
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem(text = { Text("ফলাফল কপি") }, onClick = {
+            DropdownMenu(menu, { menu = false }, Modifier.background(Theme.p.key)) {
+                DropdownMenuItem(text = { Text("ফলাফল কপি", color = Theme.p.txt) }, onClick = {
                     menu = false; actions.copy(item.r.replaceFirst("−", "-"))
                 })
-                DropdownMenuItem(text = { Text("হিসাবসহ কপি") }, onClick = {
+                DropdownMenuItem(text = { Text("হিসাবসহ কপি", color = Theme.p.txt) }, onClick = {
                     menu = false; actions.copy(fmtExpr(item.e) + " = " + fmtVal(item.value))
                 })
-                DropdownMenuItem(text = { Text("মুছুন") }, onClick = {
+                DropdownMenuItem(text = { Text("মুছুন", color = Theme.p.txt) }, onClick = {
                     menu = false; actions.delete(listOf(item))
                 })
             }

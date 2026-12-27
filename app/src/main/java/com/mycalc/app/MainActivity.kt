@@ -125,6 +125,7 @@ class MainActivity : ComponentActivity() {
         Lang.load(this)
         Theme.load(this)
         Cfg.load(this)
+        if (savedInstanceState == null) Intro.start(Cfg.ia)
         prefs.getString("cur", null)?.let { engine.restore(it) }
         engine.toast = { Toast.makeText(this, Lang.ui(it), Toast.LENGTH_SHORT).show() }
         hist = HistItem.decode(prefs.getString("hist", "") ?: "")
@@ -168,6 +169,19 @@ class MainActivity : ComponentActivity() {
         val rise = remember { Animatable(1f) }
         var riseFrom by remember { mutableStateOf(26) }
         val scope = rememberCoroutineScope()
+        // C চাপলে পুরোনো লেখা ওপরে উড়ে যায় (পুরোনো অ্যাপের মতো ৪৫০ms)
+        var ghost by remember { mutableStateOf<Engine.Screen?>(null) }
+        val fly = remember { Animatable(0f) }
+        var flyJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+        fun flyAway(old: Engine.Screen) {
+            flyJob?.cancel()
+            ghost = old
+            flyJob = scope.launch {
+                fly.snapTo(0f)
+                fly.animateTo(1f, tween(450, easing = androidx.compose.animation.core.CubicBezierEasing(.42f, 0f, 1f, 1f)))
+                ghost = null
+            }
+        }
         fun move(k: String) {
             val back = k == "back"
             if (k == "C" || (k == "=" && Cfg.rpe) || (back && Cfg.rpb)) {
@@ -185,9 +199,13 @@ class MainActivity : ComponentActivity() {
         BoxWithConstraints(Modifier.fillMaxSize().background(BG).systemBarsPadding(), Alignment.TopCenter) {
             val padHeight by animateDpAsState(if (histOpen) 0.dp else maxHeight * 0.6f, tween(300), label = "pad")
             Column(Modifier.widthIn(max = 480.dp).fillMaxSize()) {
-                Display(screen, actions, Modifier.weight(1f), { Modifier.graphicsLayer { translationY = (1 - rise.value) * riseFrom.dp.toPx(); alpha = rise.value } }) { engine.paste(it); refresh() }
-                Box(Modifier.fillMaxWidth().height(padHeight).clipToBounds()) {
-                    if (padHeight > 1.dp) Pad(Modifier.fillMaxSize()) { engine.press(it); refresh(); move(it) }
+                Display(screen, actions, Modifier.weight(1f).then(Intro.display()), { Modifier.graphicsLayer { translationY = (1 - rise.value) * riseFrom.dp.toPx(); alpha = rise.value } }, ghost, { Modifier.graphicsLayer { translationY = -fly.value * 120.dp.toPx(); alpha = 1 - fly.value } }) { engine.paste(it); refresh() }
+                Box(Modifier.fillMaxWidth().height(padHeight).then(if (Intro.running) Modifier else Modifier.clipToBounds())) {
+                    if (padHeight > 1.dp) Pad(Modifier.fillMaxSize()) {
+                        val old = screen
+                        engine.press(it); refresh(); move(it)
+                        if (it == "C") flyAway(old)
+                    }
                 }
             }
             if (removed.isNotEmpty()) UndoBar(Modifier.align(Alignment.BottomCenter))
@@ -196,6 +214,7 @@ class MainActivity : ComponentActivity() {
             AboutScreen(aboutOpen, version, onBack = { aboutOpen = false })
         }
         if (confirm) ConfirmDelete()
+        Intro.Overlay()
     }
 
     @Composable
@@ -233,7 +252,7 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
-    private fun Display(s: Engine.Screen, actions: HistActions, modifier: Modifier, motion: () -> Modifier, onPaste: (String) -> Unit) {
+    private fun Display(s: Engine.Screen, actions: HistActions, modifier: Modifier, motion: () -> Modifier, ghost: Engine.Screen?, ghostMotion: () -> Modifier, onPaste: (String) -> Unit) {
         var menu by remember { mutableStateOf(false) }
         val clip = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val swipe = with(LocalDensity.current) { 28.dp.toPx() }
@@ -279,7 +298,10 @@ class MainActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.weight(1f))
             }
-            Line(s.sub, 30f, 30f, DIM, FontWeight.Normal, Modifier.height(48.dp))
+            Box {
+                Line(s.sub, 30f, 30f, DIM, FontWeight.Normal, Modifier.height(48.dp))
+                if (ghost != null && ghost.sub.isNotEmpty()) Line(ghost.sub, 30f, 30f, DIM, FontWeight.Normal, ghostMotion().height(48.dp))
+            }
             Box {
                 Line(
                     s.main, if (histOpen) 56f else 76f, 36f, Theme.p.txt, FontWeight.Medium,
@@ -290,8 +312,12 @@ class MainActivity : ComponentActivity() {
                         onLongClick = { menu = true }
                     )
                 )
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(text = { Text("কপি") }, onClick = {
+                if (ghost != null) Line(
+                    ghost.main, if (histOpen) 56f else 76f, 36f, Theme.p.txt, FontWeight.Medium,
+                    ghostMotion().padding(top = 6.dp).height(if (histOpen) 64.dp else 87.dp)
+                )
+                DropdownMenu(menu, { menu = false }, Modifier.background(Theme.p.key)) {
+                    DropdownMenuItem(text = { Text("কপি", color = Theme.p.txt) }, onClick = {
                         menu = false
                         if (s.main == "ত্রুটি") engine.toast("কপি করার মতো ফলাফল নেই")
                         else {
@@ -300,7 +326,7 @@ class MainActivity : ComponentActivity() {
                             engine.toast("কপি হয়েছে")
                         }
                     })
-                    DropdownMenuItem(text = { Text("পেস্ট") }, onClick = {
+                    DropdownMenuItem(text = { Text("পেস্ট", color = Theme.p.txt) }, onClick = {
                         menu = false
                         val t = clip.primaryClip?.getItemAt(0)?.coerceToText(this@MainActivity)
                         onPaste(t?.toString() ?: "")
@@ -385,7 +411,7 @@ class MainActivity : ComponentActivity() {
         val context = LocalContext.current
         val brush = if (lit) SolidColor(ACC) else Theme.keyBrush(k)
         Box(
-            modifier.scale(scale).background(brush, RoundedCornerShape(16.dp))
+            modifier.then(Intro.key(k)).scale(scale).background(brush, RoundedCornerShape(16.dp))
                 .background(Color.White.copy(alpha = if (pressed && !lit) .18f else 0f), RoundedCornerShape(16.dp))
                 .semantics { role = Role.Button; onClick { tap(); true } }
                 .pointerInput(k) {

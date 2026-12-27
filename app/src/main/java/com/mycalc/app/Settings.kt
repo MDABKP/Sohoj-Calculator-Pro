@@ -62,6 +62,7 @@ fun SettingsScreen(open: Boolean, onBack: () -> Unit) {
                         Text("${Cfg.vol}%", color = Theme.p.dim, fontSize = 13.sp)
                     }
                     if (Cfg.snd) SOUNDS.forEach { s ->
+                        when (s.id) { "click" -> Label("যান্ত্রিক"); "tick" -> Label("নরম"); "bubble" -> Label("সুরেলা") }
                         Choice(s.label, s.note, Cfg.st == s.id) { Cfg.st = s.id; Cfg.save(); Feedback.beep() }
                     }
                     Toggle("ভাইব্রেশন", Cfg.vib) { Cfg.vib = it; Cfg.save() }
@@ -84,8 +85,11 @@ fun SettingsScreen(open: Boolean, onBack: () -> Unit) {
                         }
                     }
                 }
-                Group("অ্যানিমেশন", "মেনু · ফলাফল · মুছা", 0xFFFFC24A, 0xFFF5900A,
+                Group("অ্যানিমেশন", "স্টার্টআপ · মেনু · ফলাফল", 0xFFFFC24A, 0xFFF5900A,
                     "M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z", openGroup == "ani", { toggle("ani") }) {
+                    Label("স্টার্টআপ অ্যানিমেশন")
+                    listOf("off" to "বন্ধ", "logo" to "লোগো", "keys" to "কি বসা", "bloom" to "ফুল ফোটা", "morph" to "রূপান্তর")
+                        .forEach { (id, name) -> Choice(name, "", Cfg.ia == id) { Cfg.ia = id; Cfg.save() } }
                     Label("মেনুর গতি")
                     listOf("fast" to "দ্রুত", "normal" to "স্বাভাবিক", "slow" to "ধীর").forEach { (id, name) ->
                         Choice(name, "", Cfg.mk == id) { Cfg.mk = id; Cfg.save() }

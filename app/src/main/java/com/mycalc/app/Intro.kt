@@ -9,12 +9,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.random.Random
 
 /** স্টার্টআপ অ্যানিমেশন: সময় ও বাঁকগুলো পুরোনো CSS থেকে নেওয়া */
@@ -45,6 +48,50 @@ object Intro {
         val sx = if (Random.nextBoolean()) 1 else -1
         val sy = if (Random.nextBoolean()) 1 else -1
         Fly(sx * (.35f + Random.nextFloat() * .5f), sy * (.25f + Random.nextFloat() * .45f), sx * (70 + Random.nextFloat() * 190))
+    }
+
+    // রূপান্তরে প্রতিটি কি-র শুরুর রং-ঘোরানো (পুরোনোর --hu)
+    private val hue = keys.associateWith { listOf(90f, 150f, 210f, 270f, 330f).random() }
+
+    /** CSS-এর hue-rotate() ও brightness() */
+    private fun tint(deg: Float, b: Float): ColorFilter {
+        val c = cos(Math.toRadians(deg.toDouble())).toFloat()
+        val s = sin(Math.toRadians(deg.toDouble())).toFloat()
+        return ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+            (.213f + c * .787f - s * .213f) * b, (.715f - c * .715f - s * .715f) * b, (.072f - c * .072f + s * .928f) * b, 0f, 0f,
+            (.213f - c * .213f + s * .143f) * b, (.715f + c * .285f + s * .140f) * b, (.072f - c * .072f - s * .283f) * b, 0f, 0f,
+            (.213f - c * .213f - s * .787f) * b, (.715f - c * .715f + s * .715f) * b, (.072f + c * .928f + s * .072f) * b, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f
+        )))
+    }
+
+    /** ফুল ফোটার আভা (box-shadow 0 0 22px 2px) আর রূপান্তরের রং বদল */
+    private fun effects(k: String): Modifier = Modifier.drawWithContent {
+        if (mode == "bloom") {
+            val p = part(300f + bloomOrder.getValue(k) * 30f, 700f)
+            val g = frames(p, CubicBezierEasing(.25f, .9f, .3f, 1f), 0f to 0f, .5f to 1f, 1f to 0f).coerceIn(0f, 1f)
+            if (g > 0f) {
+                val corner = 24.dp.toPx()
+                for (i in 8 downTo 1) {
+                    val grow = (2.dp.toPx() + 22.dp.toPx() * i / 8f) * g
+                    drawRoundRect(
+                        Theme.acc.copy(alpha = .11f * g), Offset(-grow, -grow),
+                        Size(size.width + 2 * grow, size.height + 2 * grow), CornerRadius(corner + grow)
+                    )
+                }
+            }
+            drawContent()
+        } else if (mode == "morph") {
+            val p = part(300f + morphOrder.getValue(k) * 27f, 950f)
+            val e = CubicBezierEasing(.3f, .85f, .3f, 1f)
+            val deg = frames(p, e, 0f to hue.getValue(k), .57f to 0f, 1f to 0f)
+            val light = frames(p, e, 0f to 1.8f, .57f to 1.3f, 1f to 1f)
+            if (p >= 1f) drawContent() else drawIntoCanvas {
+                it.saveLayer(Rect(Offset.Zero, size), Paint().apply { colorFilter = tint(deg, light) })
+                drawContent()
+                it.restore()
+            }
+        } else drawContent()
     }
 
     private fun part(delay: Float, dur: Float) = ((t - delay) / dur).coerceIn(0f, 1f)
@@ -79,7 +126,6 @@ object Intro {
     }
 
     fun key(k: String): Modifier = if (!running || mode == "off" || mode == "logo") Modifier else Modifier.graphicsLayer {
-        var radius = 16f
         when (mode) {
             "keys" -> {
                 val p = part(350f + keyOrder.getValue(k) * 34f, 620f)
@@ -97,14 +143,12 @@ object Intro {
                 alpha = frames(p, e, 0f to 0f, .5f to 1f, 1f to 1f)
                 scaleX = frames(p, e, 0f to 0f, .5f to 1.14f, .75f to .97f, 1f to 1f); scaleY = scaleX
                 rotationZ = frames(p, e, 0f to -40f, .5f to 5f, .75f to -1f, 1f to 0f)
-                radius = frames(p, e, 0f to 50f, .5f to 30f, 1f to 16f)
             }
             else -> {
                 val p = part(300f + morphOrder.getValue(k) * 27f, 950f)
                 val e = CubicBezierEasing(.3f, .85f, .3f, 1f)
                 val v = keys.indexOf(k) % 5
                 alpha = frames(p, e, 0f to 0f, .55f to 1f, 1f to 1f)
-                radius = frames(p, e, 0f to 50f, .55f to 30f, 1f to 16f)
                 cameraDistance = 12f
                 val grow = frames(p, e, 0f to .06f, .57f to 1.18f, .81f to .98f, 1f to 1f)
                 scaleX = grow; scaleY = grow
@@ -120,8 +164,15 @@ object Intro {
                 }
             }
         }
-        shape = RoundedCornerShape(radius.coerceIn(0f, 50f).dp)
+    }.then(effects(k)).graphicsLayer {
+        shape = RoundedCornerShape(corner(k).coerceIn(0f, 50f).dp)
         clip = true
+    }
+
+    private fun corner(k: String): Float = when (mode) {
+        "bloom" -> frames(part(300f + bloomOrder.getValue(k) * 30f, 700f), CubicBezierEasing(.25f, .9f, .3f, 1f), 0f to 50f, .5f to 30f, 1f to 16f)
+        "morph" -> frames(part(300f + morphOrder.getValue(k) * 27f, 950f), CubicBezierEasing(.3f, .85f, .3f, 1f), 0f to 50f, .55f to 30f, 1f to 16f)
+        else -> 16f
     }
 
     /** সময় চালায়; লোগো মোডে পুরো পর্দা ঢেকে রাখে, ছুঁলে সরে যায় */

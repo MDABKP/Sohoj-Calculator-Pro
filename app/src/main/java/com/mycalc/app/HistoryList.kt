@@ -277,7 +277,8 @@ private fun Entry(
                         fontWeight = FontWeight.Medium, textAlign = TextAlign.End
                     )
                 }
-                Text("= " + fmtVal(item.value), color = ACCC, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                if (item.x.isNotEmpty()) Text("= " + item.x, color = ACCC, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+                Text("= " + fmtVal(item.value) + if (item.u.isEmpty()) "" else " " + item.u, color = ACCC, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
                 if (item.n.isNotEmpty()) {
                     Text("নোট: " + fmtExpr(item.n) + " = " + fmtVal(item.value), color = DIMC, fontSize = 13.sp, textAlign = TextAlign.End)
                 }
@@ -287,7 +288,7 @@ private fun Entry(
                     menu = false; actions.copy(item.r.replaceFirst("−", "-"))
                 })
                 DropdownMenuItem(text = { Text("হিসাবসহ কপি", color = Theme.p.txt) }, onClick = {
-                    menu = false; actions.copy(fmtExpr(item.e) + " = " + fmtVal(item.value))
+                    menu = false; actions.copy(Lang.ui(fmtExpr(item.e) + " = " + (if (item.x.isEmpty()) "" else item.x + " = ") + fmtVal(item.value) + (if (item.u.isEmpty()) "" else " " + item.u)))
                 })
                 DropdownMenuItem(text = { Text("মুছুন", color = Theme.p.txt) }, onClick = {
                     menu = false; actions.delete(listOf(item))

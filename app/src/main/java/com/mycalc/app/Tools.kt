@@ -8,6 +8,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.delay
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -65,37 +72,46 @@ private fun ageRows(a: Day, b: Day): List<Pair<String, String>> {
 private fun num(s: String): Double? = s.map { if (it in '০'..'৯') '0' + (it - '০') else it }
     .joinToString("").toDoubleOrNull()
 
-private fun f(x: Double, places: Int): String {
-    val s = BigDecimal(x).setScale(places, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-    return fmtNum(if (x == 0.0) "0" else s).replace("-", "−")
+private class Pc(val big: String = "—", val rows: List<Pair<String, String>> = emptyList(), val steps: String = "", val ans: String = "", val error: String = "", val value: String = "")
+
+/** পুরোনো অ্যাপের pcCalc() হুবহু */
+private fun percent(t: Int, v: List<String>): Pc {
+    val need = if (t == 0) 3 else 2
+    val n = List(need) { num(v.getOrElse(it) { "" }) ?: return Pc() }
+    if (n.any { it > 1e12 }) return Pc(error = "সংখ্যাটি অনেক বড়")
+    fun c(x: Double, d: Int = 4) = cf(x, d)
+    fun raw(x: Double) = cf(x, 2).replace(",", "")
+    if (t == 0) {
+        if (n[0] == 0.0) return Pc(error = "মোট সংখ্যা ০ হলে হিসাব করা যায় না")
+        val r = n[1] * n[2] / n[0]
+        val steps = "${c(n[1])} × ${c(n[2])} ÷ ${c(n[0])} = ${c(r, 2)}"
+        val ans = if (n[2] != 100.0) "${c(n[0])}-তে ${c(n[1])} হলে ${c(n[2])}-তে ${c(r, 2)} হয়" else ""
+        val rows = (if (ans.isEmpty()) emptyList() else listOf("মানে" to ans)) + ("ধাপ" to steps)
+        return Pc(c(r, 2) + if (n[2] == 100.0) "%" else "", rows, steps, ans, value = raw(r))
+    }
+    if (t == 1) {
+        if (n[0] == 0.0) return Pc(error = "আগের সংখ্যা ০ হলে হার বের করা যায় না")
+        val d = n[1] - n[0]
+        val r = Math.abs(d * 100 / n[0])
+        val big = if (d == 0.0) "কোনো পরিবর্তন নেই" else "${c(r, 2)}% ${if (d > 0) "বৃদ্ধি" else "হ্রাস"}"
+        val steps = "(${c(n[1])} − ${c(n[0])}) × 100 ÷ ${c(n[0])} = ${if (d < 0) "−" else ""}${c(r, 2)}"
+        val rows = (if (d == 0.0) emptyList() else listOf("ফারাক" to (if (d > 0) "+" else "−") + c(Math.abs(d)))) + ("ধাপ" to steps)
+        return Pc(big, rows, steps, value = raw(r))
+    }
+    if (n[1] == 0.0) return Pc(error = "শতাংশ ০ হলে মূল সংখ্যা বের করা যায় না")
+    val r = n[0] * 100 / n[1]
+    val steps = "${c(n[0])} × 100 ÷ ${c(n[1])} = ${c(r, 2)}"
+    return Pc(c(r, 2), listOf("ধাপ" to steps), steps, value = raw(r))
 }
 
-/** শতকরার তিন ধরন: উত্তর ও ধাপ, অথবা ভুলের বার্তা */
-private fun percent(tab: Int, v: List<String>): List<Pair<String, String>>? {
-    val n = v.take(if (tab == 0) 3 else 2).map { num(it) ?: return null }
-    if (n.any { it > 1e12 }) return listOf("ভুল" to "সংখ্যাটি অনেক বড়")
-    val a = n[0]
-    val b = n[1]
-    return when (tab) {
-        0 -> if (a == 0.0) listOf("ভুল" to "মোট সংখ্যা ০ হলে হিসাব করা যায় না") else {
-            val r = b * n[2] / a
-            listOf("উত্তর" to f(r, 2) + (if (n[2] == 100.0) "%" else ""), "ধাপ" to "${f(b, 4)} × ${f(n[2], 4)} ÷ ${f(a, 4)} = ${f(r, 2)}")
-        }
-        1 -> if (a == 0.0) listOf("ভুল" to "আগের সংখ্যা ০ হলে হার বের করা যায় না") else {
-            val d = b - a
-            val r = Math.abs(d * 100 / a)
-            listOf(
-                "উত্তর" to if (d == 0.0) "কোনো পরিবর্তন নেই" else "${f(r, 2)}% ${if (d > 0) "বৃদ্ধি" else "হ্রাস"}",
-                "ধাপ" to "(${f(b, 4)} − ${f(a, 4)}) × 100 ÷ ${f(a, 4)} = ${if (d < 0) "−" else ""}${f(r, 2)}"
-            )
-        }
-        else -> if (b == 0.0) listOf("ভুল" to "শতাংশ ০ হলে মূল সংখ্যা বের করা যায় না") else
-            listOf("উত্তর" to f(a * 100 / b, 2), "ধাপ" to "${f(a, 4)} × 100 ÷ ${f(b, 4)} = ${f(a * 100 / b, 2)}")
-    }
-}
+/** প্রশ্নের বাক্য: {0} {1} {2} জায়গায় সংখ্যা বসে */
+private fun sentence(t: Int) = if (Lang.en) listOf("If {1} out of {0}, how much out of {2}?", "From {0} to {1}: what is the percent change?", "{0} is {1}% of a number. What is the number?")[t]
+else listOf("{0}-তে {1} হলে {2}-তে কত হয়?", "{0} থেকে {1} হলে শতকরা কত বাড়ল বা কমল?", "{0} হলো একটা সংখ্যার {1}%, সংখ্যাটা কত?")[t]
+
+private val SLOT = Regex("\\{(\\d)\\}")
 
 @Composable
-private fun ToolPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun ToolPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onBack)
     Column(
         Modifier.fillMaxSize().background(Theme.p.bg)
@@ -104,15 +120,17 @@ private fun ToolPage(title: String, onBack: () -> Unit, content: @Composable Col
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Chip("←", false, onBack)
-            Text(title, Modifier.padding(start = 12.dp), color = Theme.p.txt, fontSize = 20.sp)
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Theme.p.key).clickable(onClick = onBack), Alignment.Center) {
+                LineIcon("M15 5l-7 7 7 7", Theme.p.txt, Modifier.size(26.dp))
+            }
+            Text(title, Modifier.padding(start = 10.dp), color = Theme.p.txt, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
         content()
     }
 }
 
 @Composable
-private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
+internal fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) Theme.acc else Theme.p.key)
             .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)
@@ -120,10 +138,17 @@ private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Pick(label: String, options: List<Pair<Int, String>>, set: (Int) -> Unit) {
+private fun Pick(label: String, options: List<Pair<Int, String>>, modifier: Modifier, set: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        Chip(label, false) { open = true }
+    Box(modifier) {
+        Row(
+            Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(Theme.p.key)
+                .border(1.5.dp, Theme.p.txt.copy(alpha = .32f), RoundedCornerShape(14.dp)).clickable { open = true }.padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, Modifier.weight(1f), color = Theme.p.txt, fontSize = 17.sp, maxLines = 1)
+            LineIcon("M6 9l6 6 6-6", Theme.p.dim, Modifier.size(14.dp))
+        }
         DropdownMenu(open, { open = false }, Modifier.background(Theme.p.key).heightIn(max = 300.dp)) {
             options.forEach { (value, name) ->
                 DropdownMenuItem(text = { Text(name, color = Theme.p.txt) }, onClick = { open = false; set(value) })
@@ -136,90 +161,183 @@ private fun Pick(label: String, options: List<Pair<Int, String>>, set: (Int) -> 
 private fun DateRow(p: List<Int>, set: (List<Int>) -> Unit) {
     fun at(i: Int, v: Int) = set(p.toMutableList().also { it[i] = v })
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Pick(if (p[0] == 0) "দিন" else "${p[0]}", (1..31).map { it to "$it" }) { at(0, it) }
-        Pick(if (p[1] == 0) "মাস" else MONTHS[p[1] - 1], MONTHS.mapIndexed { i, m -> i + 1 to m }) { at(1, it) }
-        Pick(if (p[2] == 0) "সাল" else "${p[2]}", (today().y + 10 downTo 1900).map { it to "$it" }) { at(2, it) }
+        Pick(if (p[0] == 0) "দিন" else "${p[0]}".padStart(2, '0'), (1..31).map { it to "$it".padStart(2, '0') }, Modifier.weight(.26f)) { at(0, it) }
+        Pick(if (p[1] == 0) "মাস" else MONTHS[p[1] - 1], MONTHS.mapIndexed { i, m -> i + 1 to m }, Modifier.weight(.47f)) { at(1, it) }
+        Pick(if (p[2] == 0) "সাল" else "${p[2]}", (today().y + 10 downTo 1900).map { it to "$it" }, Modifier.weight(.27f)) { at(2, it) }
     }
 }
 
-/** ফলাফলের কার্ড, কপি ও শেয়ারসহ */
 @Composable
-private fun Result(head: String, rows: List<Pair<String, String>>) {
-    val context = LocalContext.current
-    val text = Lang.ui(head) + "\n" + rows.joinToString("\n") { "${Lang.ui(it.first)}: ${Lang.ui(it.second)}" }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Theme.p.panel).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        rows.forEachIndexed { i, r ->
-            Text(r.first, color = Theme.p.dim, fontSize = 12.sp)
-            Text(r.second, color = Theme.p.txt, fontSize = if (i == 0) 24.sp else 16.sp)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("কপি", false) {
-                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-                    .setPrimaryClip(ClipData.newPlainText("result", text))
-                Toast.makeText(context, Lang.ui("কপি হয়েছে"), Toast.LENGTH_SHORT).show()
-            }
-            Chip("শেয়ার", false) {
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-                context.startActivity(Intent.createChooser(send, null))
-            }
-        }
+internal fun ClearButton(label: String, armedLabel: String, armed: Boolean, onClick: () -> Unit) {
+    val red = Color(0xFFEF4D3A)
+    Box(Modifier.fillMaxWidth().padding(top = 8.dp), Alignment.Center) {
+        Box(
+            Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(12.dp)).background(if (armed) Color(0xFFE8432E) else Color.Transparent)
+                .border(1.5.dp, red, RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 6.dp),
+            Alignment.Center
+        ) { Text(if (armed) armedLabel else label, color = if (armed) Color.White else red, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold) }
     }
 }
+
+@Composable
+private fun Btn(label: String, modifier: Modifier, accent: Boolean = false, onClick: () -> Unit) {
+    Box(
+        modifier.clip(RoundedCornerShape(14.dp)).background(if (accent) Theme.acc else Theme.p.key).clickable(onClick = onClick).padding(vertical = 12.dp),
+        Alignment.Center
+    ) { Text(label, color = if (accent) Color.White else Theme.p.txt, fontSize = 16.sp) }
+}
+
+private fun copyText(context: Context, text: String) {
+    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("result", text))
+    Toast.makeText(context, Lang.ui("কপি হয়েছে"), Toast.LENGTH_SHORT).show()
+}
+
+private fun shareText(context: Context, text: String) =
+    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+
+private fun today3() = today().let { listOf(it.d, it.m, it.y) }
 
 @Composable
 fun AgePage(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tools", Context.MODE_PRIVATE) }
-    var birth by remember {
-        mutableStateOf(prefs.getString("birth", null)?.split("-")?.map { it.toInt() } ?: listOf(0, 0, 0))
-    }
-    var until by remember { mutableStateOf(today().let { listOf(it.d, it.m, it.y) }) }
+    var birth by remember { mutableStateOf(prefs.getString("birth", null)?.split("-")?.map { it.toInt() } ?: listOf(0, 0, 0)) }
+    var until by remember { mutableStateOf(today3()) }
+    var armed by remember { mutableStateOf(false) }
+    LaunchedEffect(armed) { if (armed) { delay(3000); armed = false } }
     ToolPage("বয়সের ক্যালকুলেটর", onBack) {
-        Text("জন্মতারিখ", color = Theme.p.dim, fontSize = 14.sp)
+        Text("জন্মতারিখ", color = Theme.p.txt, fontSize = 15.sp)
         DateRow(birth) { birth = it; prefs.edit().putString("birth", it.joinToString("-")).apply() }
-        Text("কোন তারিখ পর্যন্ত", color = Theme.p.dim, fontSize = 14.sp)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Theme.p.line))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("কোন তারিখ পর্যন্ত", Modifier.weight(1f), color = Theme.p.txt, fontSize = 15.sp)
+            Row(
+                Modifier.clip(RoundedCornerShape(14.dp)).background(Theme.p.key).clickable { until = today3() }.padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LineIcon("M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-12a3 3 0 0 1-3-3z M3 10h18 M8 3v4 M16 3v4", Theme.acc, Modifier.size(14.dp))
+                Text("আজকের তারিখ", Modifier.padding(start = 6.dp), color = Theme.acc, fontSize = 15.sp)
+            }
+        }
         DateRow(until) { until = it }
-        Chip("আজকের তারিখ", false) { until = today().let { listOf(it.d, it.m, it.y) } }
+        ClearButton("মুছুন", "আবার চাপুন", armed) {
+            if (armed) { birth = listOf(0, 0, 0); until = listOf(0, 0, 0); prefs.edit().remove("birth").apply() }
+            armed = !armed
+        }
         val a = day(birth)
         val b = day(until)
-        if (a == null || b == null) Text("দুটো তারিখই ঠিকভাবে দিন", color = Theme.p.dim, fontSize = 14.sp)
-        else if (a.n > b.n) Text("জন্মতারিখ শেষ তারিখের আগে হতে হবে", color = Color(0xFFFF6B5E), fontSize = 14.sp)
-        else Result("বয়সের হিসাব", ageRows(a, b))
-        Chip("মুছুন", false) { birth = listOf(0, 0, 0); prefs.edit().remove("birth").apply() }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.p.panel).padding(18.dp)) {
+            if (a == null || b == null) Text("দুটো তারিখই ঠিকভাবে দিন (দিন, মাস ও 4 অঙ্কের সাল)", color = Theme.acc, fontSize = 16.sp)
+            else if (a.n > b.n) Text("জন্মতারিখ শেষ তারিখের আগে হতে হবে", color = Theme.acc, fontSize = 16.sp)
+            else {
+                val rows = ageRows(a, b)
+                Text(rows[0].second, Modifier.padding(bottom = 8.dp), color = Theme.p.txt, fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp)
+                rows.drop(1).forEach { Line(it.first, it.second) }
+                fun date(p: List<Int>) = "${p[0].toString().padStart(2, '0')} ${Lang.ui(MONTHS[p[1] - 1])} ${p[2]}"
+                val text = (listOf(Lang.ui("জন্মতারিখ") + ": " + Lang.ui(date(birth)), Lang.ui("হিসাব করা তারিখ") + ": " + Lang.ui(date(until)), Lang.ui(rows[0].second)) +
+                    rows.drop(1).map { "${Lang.ui(it.first)}: ${Lang.ui(it.second)}" }).joinToString("\n")
+                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Btn("কপি", Modifier.weight(1f)) { copyText(context, text) }
+                    Btn("শেয়ার", Modifier.weight(1f), true) { shareText(context, text) }
+                }
+            }
+        }
     }
 }
 
 @Composable
-fun PercentPage(onBack: () -> Unit) {
+private fun Line(label: String, value: String) {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Theme.p.line))
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, color = Theme.p.dim, fontSize = 17.sp)
+        Text(value, Modifier.weight(1f), color = Theme.p.txt, fontSize = 17.sp, textAlign = TextAlign.End)
+    }
+}
+
+@Composable
+fun PercentPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tools", Context.MODE_PRIVATE) }
     var tab by remember { mutableStateOf(prefs.getInt("tab", 0)) }
     fun read(t: Int) = (prefs.getString("pc$t", null) ?: if (t == 0) "||100" else "||").split("|")
     var v by remember(tab) { mutableStateOf(read(tab)) }
-    val labels = listOf(listOf("মোট সংখ্যা", "অংশ", "কত-তে"), listOf("আগের সংখ্যা", "পরের সংখ্যা"), listOf("অংশ", "শতাংশ %"))
+    val labels = listOf(listOf("মোট সংখ্যা", "অংশ", "কত-তে"), listOf("আগের সংখ্যা", "পরের সংখ্যা"), listOf("অংশ", "শতাংশ %"))[tab]
     ToolPage("শতকরা হিসাব", onBack) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("শতকরা কত", "বাড়া-কমা", "মূল সংখ্যা").forEachIndexed { i, name ->
-                Chip(name, tab == i) { tab = i; prefs.edit().putInt("tab", i).apply() }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("শতকরা\nকত", "বাড়া-কমার\nহার", "মূল\nসংখ্যা").forEachIndexed { i, name ->
+                Box(
+                    Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == i) Theme.acc else Theme.p.key)
+                        .clickable { tab = i; prefs.edit().putInt("tab", i).apply() }.padding(6.dp),
+                    Alignment.Center
+                ) { Text(name, color = if (tab == i) Color.White else Theme.p.txt, fontSize = 13.5.sp, textAlign = TextAlign.Center) }
             }
         }
-        labels[tab].forEachIndexed { i, label ->
-            OutlinedTextField(
-                v.getOrElse(i) { "" },
-                { s ->
-                    v = v.toMutableList().also { it[i] = s.filter { c -> c.isDigit() || c == '.' }.take(20) }
-                    prefs.edit().putString("pc$tab", v.joinToString("|")).apply()
-                },
-                Modifier.fillMaxWidth(), label = { Text(label, color = Theme.p.dim, fontSize = 13.sp) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Theme.p.txt, unfocusedTextColor = Theme.p.txt, focusedBorderColor = Theme.acc)
-            )
+        val shown = labels.indices.map { num(v.getOrElse(it) { "" })?.let { n -> cf(n, 4) } }
+        val template = sentence(tab)
+        val rich = buildAnnotatedString {
+            var from = 0
+            SLOT.findAll(template).forEach { m ->
+                append(template.substring(from, m.range.first))
+                val x = shown[m.groupValues[1].toInt()]
+                withStyle(SpanStyle(color = if (x == null) Theme.p.dim else Theme.acc, fontWeight = FontWeight.SemiBold)) { append(Lang.ui(x ?: "000")) }
+                from = m.range.last + 1
+            }
+            append(template.substring(from))
         }
-        percent(tab, v)?.let { Result("শতকরা হিসাব", it) }
-        Chip("মুছুন", false) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.p.panel).padding(14.dp), Arrangement.spacedBy(12.dp)) {
+            BasicText(rich, style = TextStyle(color = Theme.p.txt, fontSize = 18.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                labels.forEachIndexed { i, label ->
+                    val raw = v.getOrElse(i) { "" }
+                    Column(Modifier.weight(1f)) {
+                        Text(label, color = Theme.p.txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        BasicTextField(
+                            if (Lang.bnNum) Lang.ui(raw) else raw,
+                            { s ->
+                                val x = s.map { c -> if (c in '০'..'৯') '0' + (c - '০') else c }.filter { c -> c in '0'..'9' || c == '.' }.joinToString("")
+                                val k = x.indexOf('.')
+                                val y = (if (k < 0) x else x.substring(0, k + 1) + x.substring(k + 1).replace(".", "")).take(20)
+                                v = v.toMutableList().also { it[i] = y }
+                                prefs.edit().putString("pc$tab", v.joinToString("|")).apply()
+                            },
+                            Modifier.padding(top = 4.dp).fillMaxWidth().height(46.dp).clip(RoundedCornerShape(12.dp)).background(Theme.p.key)
+                                .border(1.5.dp, Theme.p.txt.copy(alpha = .32f), RoundedCornerShape(12.dp)),
+                            textStyle = TextStyle(color = Theme.p.txt, fontSize = 18.sp, textAlign = TextAlign.Center), singleLine = true,
+                            cursorBrush = SolidColor(Theme.acc), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            decorationBox = { inner -> Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), Alignment.Center) { inner() } }
+                        )
+                    }
+                }
+            }
+        }
+        val out = percent(tab, v)
+        val done = out.value.isNotEmpty()
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.p.panel).padding(18.dp)) {
+            Text("উত্তর", color = Theme.p.dim, fontSize = 13.sp)
+            Text(out.big, Modifier.padding(bottom = 6.dp), color = if (done) Theme.acc else Theme.p.dim, fontSize = 34.sp, fontWeight = FontWeight.SemiBold, lineHeight = 42.sp)
+            if (out.error.isNotEmpty()) Text(out.error, color = Theme.acc, fontSize = 14.sp)
+            out.rows.forEach { Line(it.first, it.second) }
+            if (done) {
+                val question = SLOT.replace(template) { shown[it.groupValues[1].toInt()] ?: "…" }
+                val text = (listOf(question, "= " + out.big) + listOfNotNull(out.ans.ifEmpty { null }) + ("ধাপ: " + out.steps)).joinToString("\n") { Lang.ui(it) }
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Btn("কপি", Modifier.weight(1f)) { copyText(context, text) }
+                    Btn("শেয়ার", Modifier.weight(1f)) { shareText(context, text) }
+                    Btn("সেভ", Modifier.weight(1f)) {
+                        onSave(HistItem(System.currentTimeMillis(), question, out.value, "", "", out.steps, ""))
+                        Toast.makeText(context, Lang.ui("আগের হিসাবে সেভ হয়েছে"), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+        val formula = listOf(
+            "সূত্র: অংশ × কত-তে ÷ মোট\nউদাহরণ: 250-তে 30 হলে 100-তে 12",
+            "সূত্র: (পরের − আগের) × 100 ÷ আগের\nউদাহরণ: 250 থেকে 280 হলে 12% বৃদ্ধি",
+            "সূত্র: অংশ × 100 ÷ শতাংশ\nউদাহরণ: 30 হলো সংখ্যার 12% হলে সংখ্যাটা 250"
+        )[tab]
+        Text(formula, color = Theme.p.dim, fontSize = 13.sp, lineHeight = 21.sp)
+        Text("টিপস: 250 × 12 % বা 250 + 12 % মূল ক্যালকুলেটরেই করা যায়।", color = Theme.p.dim, fontSize = 13.sp, lineHeight = 21.sp)
+        ClearButton("মুছুন", "মুছুন", false) {
             prefs.edit().remove("pc$tab").apply()
             v = read(tab)
         }

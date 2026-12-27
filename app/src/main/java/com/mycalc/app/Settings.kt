@@ -1,5 +1,7 @@
 package com.mycalc.app
 
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
@@ -10,7 +12,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -31,7 +36,14 @@ fun SettingsScreen(open: Boolean, onBack: () -> Unit) {
         exit = slideOutHorizontally(tween(Cfg.ms(380))) { dx } + fadeOut(tween(Cfg.ms(380)))
     ) {
         var openGroup by remember { mutableStateOf("") }
-        fun toggle(k: String) { openGroup = if (openGroup == k) "" else k }
+        var list by remember { mutableStateOf("") }
+        var armed by remember { mutableStateOf(false) }
+        val context = LocalContext.current
+        LaunchedEffect(armed) { if (armed) { delay(3500); armed = false } }
+        fun toggle(k: String) { openGroup = if (openGroup == k) "" else k; list = "" }
+        fun flip(k: String) { list = if (list == k) "" else k }
+        // Back: আগে খোলা তালিকা, তারপর খোলা ঘর বন্ধ হয়
+        BackHandler(open && openGroup.isNotEmpty()) { if (list.isNotEmpty()) list = "" else openGroup = "" }
         Column(
             Modifier.fillMaxSize().background(Theme.p.bg).pointerInput(Unit) {},
             horizontalAlignment = Alignment.CenterHorizontally
@@ -41,6 +53,10 @@ fun SettingsScreen(open: Boolean, onBack: () -> Unit) {
                     Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Theme.p.key).clickable(onClick = onBack),
                     Alignment.Center
                 ) { LineIcon("M15 5l-7 7 7 7", Theme.p.txt, Modifier.size(24.dp)) }
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.size(34.dp).background(Brush.linearGradient(listOf(Color(0xFFA7ACB8), Color(0xFF6B707C))), RoundedCornerShape(10.dp)), Alignment.Center) {
+                    LineIcon("M12 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M4 6h8 M16 6h4 M6 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M4 12h2 M10 12h10 M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M4 18h11 M19 18h1", Color.White, Modifier.size(21.dp))
+                }
                 Spacer(Modifier.width(10.dp))
                 Text("সেটিংস", color = Theme.p.txt, fontSize = 20.sp, fontWeight = FontWeight.Medium)
             }
@@ -61,9 +77,14 @@ fun SettingsScreen(open: Boolean, onBack: () -> Unit) {
                         )
                         Text("${Cfg.vol}%", color = Theme.p.dim, fontSize = 13.sp)
                     }
-                    if (Cfg.snd) SOUNDS.forEach { s ->
-                        when (s.id) { "click" -> Label("যান্ত্রিক"); "tick" -> Label("নরম"); "bubble" -> Label("সুরেলা") }
-                        Choice(s.label, s.note, Cfg.st == s.id) { Cfg.st = s.id; Cfg.save(); Feedback.beep() }
+                    Drop("সাউন্ডের ধরন", SOUNDS.firstOrNull { it.id == Cfg.st }?.label ?: "", list == "snd", { flip("snd") }) {
+                        SOUNDS.forEach { x ->
+                            when (x.id) { "click" -> Label("যান্ত্রিক"); "tick" -> Label("নরম"); "bubble" -> Label("সুরেলা") }
+                            Choice(x.label, x.note, Cfg.st == x.id, Cfg.snd, {
+                                val old = Cfg.st
+                                Cfg.st = x.id; Feedback.beep(); Cfg.st = old
+                            }) { Cfg.st = x.id; Cfg.save(); Feedback.beep() }
+                        }
                     }
                     Toggle("ভাইব্রেশন", Cfg.vib) { Cfg.vib = it; Cfg.save() }
                 }
@@ -85,22 +106,25 @@ fun SettingsScreen(open: Boolean, onBack: () -> Unit) {
                         }
                     }
                 }
-                Group("অ্যানিমেশন", "স্টার্টআপ · মেনু · ফলাফল", 0xFFFFC24A, 0xFFF5900A,
+                Group("অ্যানিমেশন", "স্টার্টআপ · মেনু · ফলাফল · মুছা", 0xFFFFC24A, 0xFFF5900A,
                     "M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z", openGroup == "ani", { toggle("ani") }) {
-                    Label("স্টার্টআপ অ্যানিমেশন")
-                    listOf("off" to "বন্ধ", "logo" to "লোগো", "keys" to "কি বসা", "bloom" to "ফুল ফোটা", "morph" to "রূপান্তর")
-                        .forEach { (id, name) -> Choice(name, "", Cfg.ia == id) { Cfg.ia = id; Cfg.save() } }
-                    Label("মেনুর গতি")
-                    listOf("fast" to "দ্রুত", "normal" to "স্বাভাবিক", "slow" to "ধীর").forEach { (id, name) ->
-                        Choice(name, "", Cfg.mk == id) { Cfg.mk = id; Cfg.save() }
+                    val starts = listOf("off" to "বন্ধ", "logo" to "লোগো", "keys" to "কি বসা", "bloom" to "ফুল ফোটা", "morph" to "রূপান্তর")
+                    Drop("স্টার্টআপ অ্যানিমেশন", starts.firstOrNull { it.first == Cfg.ia }?.second ?: "", list == "intro", { flip("intro") }) {
+                        starts.forEach { (id, name) -> Choice(name, "", Cfg.ia == id) { Cfg.ia = id; Cfg.save() } }
+                    }
+                    val speeds = listOf("fast" to "দ্রুত", "normal" to "স্বাভাবিক", "slow" to "ধীর")
+                    Drop("মেনু মোশন", speeds.firstOrNull { it.first == Cfg.mk }?.second ?: "", list == "menu", { flip("menu") }) {
+                        speeds.forEach { (id, name) -> Choice(name, "", Cfg.mk == id) { Cfg.mk = id; Cfg.save() } }
                     }
                     Toggle("ফলাফলের নড়াচড়া", Cfg.rpe, "= চাপলে ফলাফল ওপরে উঠে আসবে") { Cfg.rpe = it; Cfg.save() }
                     Toggle("মুছার নড়াচড়া", Cfg.rpb, "⌫ চাপলে সংখ্যা মুছার নড়াচড়া দেখাবে") { Cfg.rpb = it; Cfg.save() }
                 }
                 Group("ভাষা", "ভাষা · বাংলা সংখ্যা", 0xFF7D8BFF, 0xFF4A52E0,
                     "M3 12a9 9 0 1 0 18 0a9 9 0 0 0-18 0 M3 12h18 M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z", openGroup == "lng", { toggle("lng") }) {
-                    Choice("বাংলা", "", !Lang.en) { Lang.setEnglish(false) }
-                    Choice("English", "", Lang.en) { Lang.setEnglish(true) }
+                    Drop("ভাষা", if (Lang.en) "English" else "বাংলা", list == "lang", { flip("lang") }) {
+                        Choice("বাংলা", "", !Lang.en) { Lang.setEnglish(false) }
+                        Choice("English", "", Lang.en) { Lang.setEnglish(true) }
+                    }
                     if (!Lang.en) Toggle("বাংলা সংখ্যা", Lang.bnNum) { Lang.setBnNumbers(it) }
                 }
                 Group("কমার ধরন", if (Cfg.cg == "intl") "আন্তর্জাতিক" else "লাখ-কোটি", 0xFFFF7EB3, 0xFFD6336C,
@@ -110,8 +134,14 @@ fun SettingsScreen(open: Boolean, onBack: () -> Unit) {
                 }
                 Box(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Theme.p.key)
-                        .clickable { Cfg.reset() }.padding(14.dp), Alignment.Center
-                ) { Text("ডিফল্ট সেটিংসে ফেরান", color = Color(0xFFFF6B5E), fontSize = 15.sp) }
+                        .clickable {
+                            if (armed) {
+                                Cfg.reset()
+                                Toast.makeText(context, Lang.ui("ডিফল্ট সেটিংসে ফেরানো হয়েছে"), Toast.LENGTH_SHORT).show()
+                            }
+                            armed = !armed
+                        }.padding(14.dp), Alignment.Center
+                ) { Text(if (armed) "নিশ্চিত? আবার চাপুন" else "ডিফল্ট সেটিংসে ফেরান", color = Color(0xFFFF6B5E), fontSize = 15.sp) }
                 Spacer(Modifier.height(30.dp))
             }
         }
@@ -133,7 +163,7 @@ private fun Group(
                 Text(title, color = Theme.p.txt, fontSize = 17.sp)
                 Text(summary, color = Theme.p.dim, fontSize = 12.sp)
             }
-            Text(if (open) "▲" else "▼", color = Theme.p.dim, fontSize = 11.sp)
+            LineIcon(if (open) "M6 15l6-6 6 6" else "M6 9l6 6 6-6", Theme.p.dim, Modifier.size(18.dp))
         }
         AnimatedVisibility(open) { Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), content = content) }
     }
@@ -157,17 +187,31 @@ private fun Toggle(label: String, on: Boolean, note: String = "", change: (Boole
 }
 
 @Composable
-private fun Choice(label: String, note: String, on: Boolean, onClick: () -> Unit) {
+private fun Choice(label: String, note: String, on: Boolean, enabled: Boolean = true, play: (() -> Unit)? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 2.dp),
+        Modifier.fillMaxWidth().alpha(if (enabled) 1f else .45f).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, color = Theme.p.txt, fontSize = 15.sp)
+            Text(label, color = if (on) Theme.acc else Theme.p.txt, fontSize = 15.sp)
             if (note.isNotEmpty()) Text(note, color = Theme.p.dim, fontSize = 12.sp)
         }
-        RadioButton(on, onClick, colors = RadioButtonDefaults.colors(selectedColor = Theme.acc))
+        if (play != null) Box(Modifier.padding(end = 10.dp).size(30.dp).clip(CircleShape).background(Theme.p.panel).clickable(onClick = play), Alignment.Center) {
+            Text("▶", color = Theme.p.txt, fontSize = 11.sp)
+        }
+        Box(Modifier.size(20.dp), Alignment.Center) { if (on) LineIcon("M5 12l5 5L19 7", Theme.acc, Modifier.size(20.dp)) }
     }
+}
+
+/** চাপলে খোলে: নাম, বর্তমান মান ও তালিকা */
+@Composable
+private fun Drop(title: String, value: String, open: Boolean, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), color = Theme.p.txt, fontSize = 16.sp)
+        Text(value, Modifier.padding(end = 8.dp), color = Theme.p.dim, fontSize = 13.sp)
+        LineIcon(if (open) "M6 15l6-6 6 6" else "M6 9l6 6 6-6", Theme.p.dim, Modifier.size(16.dp))
+    }
+    AnimatedVisibility(open) { Column(Modifier.fillMaxWidth().background(Theme.p.txt.copy(alpha = .05f)), content = content) }
 }
 
 @Composable

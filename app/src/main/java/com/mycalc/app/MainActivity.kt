@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
     private fun pick(key: String) {
         when (key) {
             "mode" -> { Cfg.shop = !Cfg.shop; Cfg.save(); engine.clearForMode(); save() }
-            "age", "pc" -> { menuOpen = false; tool = key }
+            "cl", "age", "pc" -> { menuOpen = false; tool = key }
             "hist" -> { menuOpen = false; toggleHist(true) }
             "about" -> { menuOpen = false; aboutOpen = true }
             "set" -> { menuOpen = false; settingsOpen = true }
@@ -219,7 +219,11 @@ class MainActivity : ComponentActivity() {
             AboutScreen(aboutOpen, version, onBack = { aboutOpen = false })
         }
         if (tool.isNotEmpty()) Box(Modifier.fillMaxSize().background(BG).systemBarsPadding()) {
-            if (tool == "age") AgePage { tool = "" } else PercentPage { tool = "" }
+            when (tool) {
+                "cl" -> ClothPage({ tool = "" }) { engine.onHistory(it) }
+                "age" -> AgePage { tool = "" }
+                else -> PercentPage({ tool = "" }) { engine.onHistory(it) }
+            }
         }
         if (confirm) ConfirmDelete()
         Intro.Overlay()

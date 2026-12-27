@@ -15,7 +15,7 @@ private class Tone(val wave: Char, val f: Double, val g: Double, val f2: Double 
 private class Noise(val high: Boolean, val f: Double, val d: Double, val g: Double, val q: Double = 1.0, val t0: Double = 0.0)
 class Snd(
     val id: String, val label: String, val note: String, val d: Double,
-    val hold: Double = 0.0, val att: Double = .002, val sat: Double = 0.0, val trim: Double = 1.0,
+    val hold: Double = 0.0, val att: Double = .002, val sat: Double = 0.0, val trim: Double = 1.0, val rnd: Double = 0.0,
     tones: List<Any> = emptyList()
 ) {
     val parts = tones
@@ -25,7 +25,7 @@ val SOUNDS = listOf(
     Snd("click", "ক্লিক", "নিচু, চৌকো সুর", .04, att = 0.0, tones = listOf(Tone('q', 700.0, .5))),
     Snd("wood", "কাঠ", "কাঠের ঠোকার মতো, ছোট ও স্পষ্ট", .06, hold = .1,
         tones = listOf(Tone('s', 1000.0, 1.0, 700.0), Tone('s', 2400.0, .25), Noise(true, 2500.0, .012, .35))),
-    Snd("kb", "কিবোর্ড", "যান্ত্রিক কিবোর্ডের ক্লিকি খট", .06, sat = 1.5, trim = 2.5,
+    Snd("kb", "কিবোর্ড", "যান্ত্রিক কিবোর্ডের ক্লিকি খট", .06, sat = 1.5, trim = 2.5, rnd = .05,
         tones = listOf(Noise(false, 3200.0, .007, 1.2), Noise(false, 700.0, .035, 1.0, 1.2),
             Noise(false, 2600.0, .006, .7, 1.0, .022), Noise(false, 520.0, .03, .6, 1.2, .022))),
     Snd("tick", "টিক", "ছোট ও উঁচু সুর", .02, att = 0.0, tones = listOf(Tone('s', 1800.0, 1.0))),
@@ -41,8 +41,9 @@ val SOUNDS = listOf(
 
 object Feedback {
     private const val RATE = 44100
-    private var track: AudioTrack? = null
+    private var tracks: List<AudioTrack> = emptyList()
     private var key = ""
+    private var last = -1
 
     fun tap(context: Context) {
         if (Cfg.vib) vibrate(context)
@@ -62,27 +63,32 @@ object Feedback {
     fun beep() {
         runCatching {
             val now = "${Cfg.st}:${Cfg.vol}"
-            val old = track
-            if (old != null && key == now) {
-                old.stop()
-                old.reloadStaticData()
-                old.play()
-                return
+            if (key != now) {
+                tracks.forEach { it.release() }
+                val sound = SOUNDS.firstOrNull { it.id == Cfg.st } ?: SOUNDS[3]
+                // যে শব্দে ওঠানামা আছে তার কয়েকটা রূপ আগেই বানিয়ে রাখা
+                tracks = List(if (sound.rnd > 0) 6 else 1) {
+                    val data = render(sound, max(.001, Cfg.vol / 100.0 * .8))
+                    AudioTrack(
+                        AudioManager.STREAM_MUSIC, RATE, AudioFormat.CHANNEL_OUT_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT, data.size * 2, AudioTrack.MODE_STATIC
+                    ).also { t -> t.write(data, 0, data.size) }
+                }
+                key = now
+                last = -1
             }
-            old?.release()
-            val data = render(SOUNDS.firstOrNull { it.id == Cfg.st } ?: SOUNDS[3], max(.001, Cfg.vol / 100.0 * .8))
-            val t = AudioTrack(
-                AudioManager.STREAM_MUSIC, RATE, AudioFormat.CHANNEL_OUT_MONO,
-                AudioFormat.ENCODING_PCM_16BIT, data.size * 2, AudioTrack.MODE_STATIC
-            )
-            t.write(data, 0, data.size)
+            if (last >= 0) tracks[last].stop()
+            // একই রূপ পরপর দুবার বাজে না
+            last = if (tracks.size == 1) 0 else (maxOf(last, 0) + 1 + Random.nextInt(tracks.size - 1)) % tracks.size
+            val t = tracks[last]
+            t.stop()
+            t.reloadStaticData()
             t.play()
-            track = t
-            key = now
         }
     }
 
     private fun render(s: Snd, volume: Double): ShortArray {
+        fun rf() = 1 + (Random.nextDouble() - .5) * 2 * s.rnd
         // খুব ছোট বাফার কিছু ফোনে বাজে না, তাই অন্তত ০.১ সেকেন্ড
         val out = DoubleArray((RATE * max(.1, s.d + .03)).toInt())
         val sum = s.parts.filterIsInstance<Tone>().sumOf { it.g }
@@ -91,7 +97,7 @@ object Feedback {
             if (x is Tone) {
                 val d = if (x.d > 0) x.d else s.d
                 val hold = max(s.att, if (x.d > 0) 0.0 else d * s.hold)
-                val a = x.g * m
+                val a = x.g * m * rf()
                 var phase = 0.0
                 for (i in 0 until min(out.size, (d * RATE).toInt())) {
                     val t = i.toDouble() / RATE
@@ -110,7 +116,7 @@ object Feedback {
                     out[i] += wave * env
                 }
             } else if (x is Noise) {
-                val w = 2 * PI * x.f / RATE
+                val w = 2 * PI * x.f * rf() / RATE
                 val alpha = sin(w) / (2 * if (x.high) 1.12 else x.q)
                 val b0 = if (x.high) (1 + cos(w)) / 2 else alpha
                 val b1 = if (x.high) -(1 + cos(w)) else 0.0
@@ -123,7 +129,7 @@ object Feedback {
                 var y1 = 0.0
                 var y2 = 0.0
                 val start = (x.t0 * RATE).toInt()
-                val a = x.g * volume * s.trim
+                val a = x.g * volume * s.trim * rf()
                 for (i in 0 until (x.d * RATE).toInt()) {
                     if (start + i >= out.size) break
                     val input = Random.nextDouble(-1.0, 1.0)

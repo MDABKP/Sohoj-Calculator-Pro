@@ -51,6 +51,10 @@ private val SOFT: Color get() = Theme.p.key
 private val DIMC: Color get() = Theme.p.dim
 private val ACCC: Color get() = Theme.acc
 private val RED = Color(0xFFE8432E)
+// পুরোনো অ্যাপের মতো: হালকা থিমে ইতিহাসের লেখা একটু গাঢ় (৭০% লেখার রং + ৩০% কালো)
+private val HTXT: Color get() = Theme.p.txt.let {
+    if (Theme.p.id in listOf("light", "cream", "cpastel", "cmixl", "cfulll")) Color(it.red * .7f, it.green * .7f, it.blue * .7f) else it
+}
 private val MONTHS = listOf(
     "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
     "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"
@@ -164,7 +168,7 @@ fun HistoryList(
                             .padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(dayLabel(group[0].t), color = Theme.p.txt, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(dayLabel(group[0].t), color = HTXT, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold)
                         if (selected != null) GroupTick(group, selected, 20)
                     }
                 }
@@ -196,7 +200,7 @@ private fun DateChip(group: List<HistItem>?, selected: Set<HistItem>?, onSelect:
         if (group != null) {
             val fade = remember { Animatable(0f) }
             LaunchedEffect(Unit) { fade.animateTo(1f, tween(Cfg.ms(200))) }
-            Text(dayLabel(group[0].t), Modifier.graphicsLayer { alpha = fade.value }, color = Theme.p.txt, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(dayLabel(group[0].t), Modifier.graphicsLayer { alpha = fade.value }, color = HTXT, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             if (selected != null) GroupTick(group, selected, 16)
         }
     }
@@ -405,27 +409,27 @@ private fun Entry(
                 Tick(on)
                 Spacer(Modifier.width(10.dp))
             }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Row(Modifier.fillMaxWidth()) {
-                    Text(clock(item.t), Modifier.alignByBaseline(), color = Theme.p.txt, fontSize = 13.sp)
-                    // কোন মোডের হিসাব
-                    val shopItem = HistMode.isShop(item.t)
+            // বাঁ পাশে সময়, তার নিচে মোডের ট্যাগ; ডান পাশে হিসাব
+            Column(Modifier.alignByBaseline()) {
+                Text(clock(item.t), color = HTXT, fontSize = 13.sp)
+                val shopItem = HistMode.isShop(item.t)
+                Text(
+                    if (shopItem) "দোকান" else "সাধারণ", color = if (shopItem) Theme.acc else Theme.p.dim, fontSize = 10.sp, lineHeight = 13.sp,
+                    modifier = Modifier.padding(top = 3.dp)
+                        .border(1.dp, (if (shopItem) Theme.acc else Theme.p.dim).copy(alpha = .5f), RoundedCornerShape(50))
+                        .padding(horizontal = 6.dp)
+                )
+            }
+            Column(Modifier.weight(1f).alignByBaseline().padding(start = 10.dp), horizontalAlignment = Alignment.End) {
                     Text(
-                        if (shopItem) "দোকান" else "সাধারণ", color = if (shopItem) Theme.acc else Theme.p.dim, fontSize = 10.sp,
-                        modifier = Modifier.padding(start = 6.dp)
-                            .border(1.dp, (if (shopItem) Theme.acc else Theme.p.dim).copy(alpha = .5f), RoundedCornerShape(50))
-                            .padding(horizontal = 6.dp)
-                    )
-                    Text(
-                        fmtExpr(item.e), Modifier.alignByBaseline().weight(1f).padding(start = 10.dp),
-                        color = Theme.p.txt, fontSize = 16.sp, lineHeight = 19.sp,
+                        fmtExpr(item.e), Modifier.fillMaxWidth(),
+                        color = HTXT, fontSize = 16.sp, lineHeight = 19.sp,
                         fontWeight = FontWeight.Medium, textAlign = TextAlign.End
                     )
-                }
-                if (item.x.isNotEmpty()) Text("= " + item.x, color = Theme.p.txt, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
-                Text("= " + fmtVal(item.value) + if (item.u.isEmpty()) "" else " " + item.u, color = Theme.p.txt, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+                if (item.x.isNotEmpty()) Text("= " + item.x, color = HTXT, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+                Text("= " + fmtVal(item.value) + if (item.u.isEmpty()) "" else " " + item.u, color = HTXT, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
                 if (item.n.isNotEmpty()) {
-                    Text("নোট: " + fmtExpr(item.n) + " = " + fmtVal(item.value), color = DIMC, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
+                    Text("নোট: " + fmtExpr(item.n) + " = " + fmtVal(item.value), color = DIMC, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, modifier = Modifier.padding(top = 2.dp))
                 }
             }
             DropdownMenu(menu, { menu = false }, Modifier.background(Theme.p.key).widthIn(min = 190.dp)) {

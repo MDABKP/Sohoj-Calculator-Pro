@@ -42,6 +42,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Density
 import java.util.Calendar
 
 private val ITEM: Color get() = Theme.p.entry
@@ -79,7 +81,16 @@ private fun clock(t: Long): String {
         else -> "রাত"
     }
     val h12 = if (h % 12 == 0) 12 else h % 12
-    return "${Lang.ui(part)} $h12:" + c.get(Calendar.MINUTE).toString().padStart(2, '0')
+    val time = "$h12:" + c.get(Calendar.MINUTE).toString().padStart(2, '0')
+    // ইংরেজিতে AM/PM, বাংলায় আগে সকাল/বিকাল (পুরোনো অ্যাপের bnClock)
+    return if (Lang.en) "$time " + (if (h < 12) "AM" else "PM") else "${Lang.ui(part)} $time"
+}
+
+/** পুরোনো অ্যাপের WebView-এর মতো: লেখা ফোনের ফন্ট সাইজ অনুযায়ী বড়-ছোট হয় */
+@Composable
+internal fun SystemFont(content: @Composable () -> Unit) {
+    val scale = LocalContext.current.resources.configuration.fontScale
+    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale), content = content)
 }
 
 class HistActions(

@@ -250,7 +250,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (removed.isNotEmpty()) UndoBar(Modifier.align(Alignment.BottomCenter))
-            Drawer(menuOpen, version, onClose = { menuOpen = false }, onPick = { pick(it) })
+            SystemFont { Drawer(menuOpen, version, onClose = { menuOpen = false }, onPick = { pick(it) }) }
             SettingsScreen(settingsOpen, onBack = { settingsOpen = false })
             SystemFont { AboutScreen(aboutOpen, version, onBack = { aboutOpen = false }) }
         }

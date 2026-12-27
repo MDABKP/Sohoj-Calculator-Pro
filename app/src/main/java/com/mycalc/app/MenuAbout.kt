@@ -3,6 +3,20 @@ package com.mycalc.app
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.animation.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Constraints
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
@@ -93,42 +107,86 @@ fun MenuButton(onClick: () -> Unit) {
     }
 }
 
+/** বাম মেনু: পুরোনো অ্যাপের মতো প্যানেল আসে, তারপর আইটেমগুলো একটার পর একটা ফুটে ওঠে */
 @Composable
 fun Drawer(open: Boolean, version: String, onClose: () -> Unit, onPick: (String) -> Unit) {
-    AnimatedVisibility(open, enter = fadeIn(tween(Cfg.ms(260))), exit = fadeOut(tween(Cfg.ms(260)))) {
-        Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = .52f))
-                .clickable(remember { MutableInteractionSource() }, null, onClick = onClose)
-        )
+    var shown by remember { mutableStateOf(false) }
+    val panel = remember { Animatable(0f) }
+    val scrim = remember { Animatable(0f) }
+    // খোলার পর থেকে কত মিলিসেকেন্ড গেল (আইটেমের অ্যানিমেশনের ঘড়ি)
+    val clock = remember { Animatable(0f) }
+    var rows = 0
+    GROUPS.forEach { rows += 1 + it.second.size }
+    val total = Cfg.ms(rows * 34 + 155 + 380).toFloat()
+    LaunchedEffect(open) {
+        if (open) {
+            panel.snapTo(0f)
+            clock.snapTo(0f)
+            shown = true
+            launch { scrim.animateTo(1f, tween(Cfg.ms(260), easing = CSS_EASE)) }
+            launch { clock.animateTo(total, tween(total.toInt(), easing = LinearEasing)) }
+            panel.animateTo(1f, tween(Cfg.ms(420), easing = CubicBezierEasing(.2f, .85f, .25f, 1f)))
+        } else if (shown) {
+            clock.snapTo(total)
+            launch { scrim.animateTo(0f, tween(Cfg.ms(260), easing = CSS_EASE)) }
+            panel.animateTo(0f, tween(Cfg.ms(300), easing = CubicBezierEasing(.4f, 0f, 1f, 1f)))
+            shown = false
+        }
     }
-    AnimatedVisibility(
-        open,
-        enter = slideInHorizontally(tween(Cfg.ms(320))) { -it },
-        exit = slideOutHorizontally(tween(Cfg.ms(260))) { -it }
-    ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val shape = RoundedCornerShape(28.dp)
-            Column(
-                Modifier.padding(10.dp).width(minOf(maxWidth * .8f, 312.dp)).fillMaxHeight()
-                    .clip(shape).background(KEY_C).border(1.dp, LINE_C, shape)
-                    // মেনুর ফাঁকা জায়গায় চাপলে যেন বন্ধ না হয়
-                    .pointerInput(Unit) { detectHorizontalDragGestures { _, dx -> if (dx < -20f) onClose() } }
-                    .clickable(remember { MutableInteractionSource() }, null) {}
-                    .padding(horizontal = 8.dp)
-            ) {
-                Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)))
-                    Spacer(Modifier.width(13.dp))
-                    Column {
-                        Text("Sohoj Calculator", color = Theme.p.txt, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Text("সংস্করণ $version", color = DIM_C, fontSize = 12.5.sp)
-                    }
+    if (!shown) return
+
+    val close by rememberUpdatedState(onClose)
+    // বাম দিকে ৬০dp টানলে বন্ধ হয়
+    val swipe = Modifier.pointerInput(Unit) {
+        var moved = 0f
+        detectHorizontalDragGestures(onDragStart = { moved = 0f }) { _, dx ->
+            moved += dx
+            if (moved < -60.dp.toPx()) close()
+        }
+    }
+    Box(
+        Modifier.fillMaxSize().graphicsLayer { alpha = scrim.value }.background(Color.Black.copy(alpha = .52f))
+            .then(swipe)
+            .clickable(remember { MutableInteractionSource() }, null, onClick = onClose)
+    )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val shape = RoundedCornerShape(28.dp)
+        Column(
+            Modifier.padding(10.dp).width(minOf(maxWidth * .8f, 312.dp)).fillMaxHeight()
+                .graphicsLayer { translationX = -(1f - panel.value) * (size.width + 24.dp.toPx()) }
+                .shadow(12.dp, shape).clip(shape).background(KEY_C).border(1.dp, LINE_C, shape)
+                .then(swipe)
+                // মেনুর ফাঁকা জায়গায় চাপলে যেন বন্ধ না হয়
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(start = 9.dp, end = 9.dp, top = 1.dp, bottom = 9.dp)
+        ) {
+            Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(Modifier.size(38.dp).shadow(4.dp, RoundedCornerShape(11.dp)).clip(RoundedCornerShape(11.dp)))
+                Spacer(Modifier.width(13.dp))
+                Column {
+                    Text("Sohoj Calculator", color = Theme.p.txt, fontSize = 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
+                    Text("সংস্করণ $version", Modifier.padding(top = 2.dp).offset(y = 1.dp), color = DIM_C, fontSize = 12.5.sp, lineHeight = 15.sp)
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Theme.p.txt.copy(alpha = .2f)))
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-                    GROUPS.forEach { (title, items) ->
-                        Text(title, Modifier.padding(start = 12.dp, top = 14.dp, bottom = 5.dp), color = DIM_C, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        items.forEach { MenuRow(it, onPick) }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Theme.p.txt.copy(alpha = .2f)))
+            val scroll = rememberScrollState()
+            Column(Modifier.weight(1f).fillMaxWidth().listFade(scroll).verticalScroll(scroll)) {
+                var i = 0
+                GROUPS.forEach { (title, items) ->
+                    i += 1
+                    Text(
+                        title, Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 5.dp),
+                        color = DIM_C, fontSize = 14.sp, lineHeight = 16.sp, letterSpacing = .56.sp, fontWeight = FontWeight.Medium
+                    )
+                    items.forEach { item ->
+                        i += 1
+                        val delay = i * 34 + 155
+                        MenuRow(item, onPick, Modifier.graphicsLayer {
+                            val t = ((clock.value - Cfg.ms(delay)) / Cfg.ms(380)).coerceIn(0f, 1f)
+                            val v = CSS_EASE_OUT.transform(t)
+                            alpha = v
+                            translationX = -18.dp.toPx() * (1f - v)
+                        })
                     }
                 }
             }
@@ -136,26 +194,66 @@ fun Drawer(open: Boolean, version: String, onClose: () -> Unit, onPick: (String)
     }
 }
 
+private val CSS_EASE = CubicBezierEasing(.25f, .1f, .25f, 1f)
+private val CSS_EASE_OUT = CubicBezierEasing(0f, 0f, .58f, 1f)
+
+/** তালিকার উপরে/নিচে আরও আইটেম থাকলে সেই কিনারা ঝাপসা হয় */
+private fun Modifier.listFade(scroll: ScrollState): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val h = 12.dp.toPx()
+        if (scroll.value > 3.dp.toPx()) drawRect(
+            Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, h), blendMode = BlendMode.DstIn
+        )
+        if (scroll.maxValue - scroll.value > 3.dp.toPx()) drawRect(
+            Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - h, size.height), blendMode = BlendMode.DstIn
+        )
+    }
+
 @Composable
-private fun MenuRow(item: Item, onPick: (String) -> Unit) {
+private fun MenuRow(item: Item, onPick: (String) -> Unit, modifier: Modifier) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    // মোডের সারিতে শুধু সুইচে চাপলে বদলায় (পুরোনো অ্যাপের মতো)
+    val mode = item.key == "mode"
+    // ইংরেজিতে লেখা একটু ছোট ও মোটা
+    val size = if (Lang.en) 16 else 17
+    val weight = if (Lang.en) FontWeight.SemiBold else FontWeight.Normal
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onPick(item.key) }
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(if (pressed && !mode) Color(0x33808080) else Color.Transparent)
+            .then(if (mode) Modifier else Modifier.clickable(source, null) { onPick(item.key) })
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(32.dp).background(Brush.linearGradient(listOf(Color(item.from), Color(item.to))), RoundedCornerShape(10.dp)),
+            Modifier.size(32.dp).shadow(3.dp, RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(listOf(Color(item.from), Color(item.to))), RoundedCornerShape(10.dp)),
             Alignment.Center
         ) { LineIcon(item.path, Color.White, Modifier.size(20.dp)) }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(item.label, color = Theme.p.txt, fontSize = 17.sp)
-            if (item.key == "mode") Text(if (Cfg.shop) "দোকান মোড" else "সাধারণ মোড", color = DIM_C, fontSize = 12.sp)
+            Text(item.label, color = Theme.p.txt, fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontWeight = weight)
+            if (mode) Text(if (Cfg.shop) "দোকান মোড" else "সাধারণ মোড", Modifier.padding(top = 1.dp), color = DIM_C, fontSize = 12.sp, lineHeight = 15.sp)
         }
-        if (item.key == "mode") {
-            Box(Modifier.size(40.dp, 20.dp).background(if (Cfg.shop) DIM_C else ACC_C, RoundedCornerShape(10.dp)).padding(2.dp), if (Cfg.shop) Alignment.CenterStart else Alignment.CenterEnd) {
-                Box(Modifier.size(16.dp).background(Color.White, RoundedCornerShape(50)))
-            }
+        if (mode) ModeSwitch(!Cfg.shop) { onPick(item.key) }
+    }
+}
+
+/** সাধারণ মোডে গোলা ডানে, দোকান মোডে বামে; রং দুই অবস্থাতেই একই */
+@Composable
+private fun ModeSwitch(on: Boolean, onToggle: () -> Unit) {
+    val x by animateDpAsState(if (on) 20.dp else 0.dp, tween(Cfg.ms(200), easing = CSS_EASE), label = "mode")
+    // চাপার জায়গা দেখতে যতটা, তার চেয়ে বড়
+    Box(
+        Modifier.layout { m, c ->
+            val p = m.measure(Constraints.fixed(60.dp.roundToPx(), 36.dp.roundToPx()))
+            layout(40.dp.roundToPx(), 20.dp.roundToPx()) { p.place(-10.dp.roundToPx(), -8.dp.roundToPx()) }
+        }.toggleable(on, remember { MutableInteractionSource() }, null, role = Role.Switch) { onToggle() },
+        Alignment.Center
+    ) {
+        Box(Modifier.size(40.dp, 20.dp).background(ACC_C, RoundedCornerShape(10.dp)).padding(2.dp), Alignment.CenterStart) {
+            Box(Modifier.offset(x = x).size(16.dp).shadow(2.dp, RoundedCornerShape(50)).background(Color.White, RoundedCornerShape(50)))
         }
     }
 }

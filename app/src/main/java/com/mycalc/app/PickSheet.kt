@@ -18,7 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
 
-class PickRequest(val title: String, val options: List<Pair<Int, String>>, val selected: Int, val scrollTo: Int, val set: (Int) -> Unit, val dimZero: Boolean = false)
+class PickRequest(val title: String, val options: List<Pair<Int, String>>, val selected: Int, val scrollTo: Int, val dimZero: Boolean = false, val set: (Int) -> Unit)
 
 /** পুরোনো অ্যাপের নিচ থেকে ওঠা তালিকা-প্যানেল (.usw .ush .uit) */
 object PickSheet {

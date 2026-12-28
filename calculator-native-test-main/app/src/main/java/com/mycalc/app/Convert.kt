@@ -48,31 +48,8 @@ private fun sig(x: Double, p: Int) = if (x == 0.0) "0" else
 private fun typed(s: String) = s.map { if (it in '০'..'৯') '0' + (it - '০') else if (it == '−') '-' else it }
     .filter { it.isDigit() || it == '.' || it == '-' }.joinToString("").take(20)
 
-// তাপমাত্রার জন্য: কমা রেখে দেয়, পরে tempNumber() সেটা বোঝে
-private fun typedTemp(s: String) = s.map { if (it in '০'..'৯') '0' + (it - '০') else if (it == '−') '-' else it }
-    .filter { it.isDigit() || it == '.' || it == '-' || it == ',' }.joinToString("").take(20)
-
-// হাজার/লাখের কমা (1,000 বা 1,00,000) বাদ যায়; একটি মাত্র অন্য কমা (36,6) হলো দশমিক
-private val TEMP_GROUPED = Regex("-?[1-9](\\d{0,2}(,\\d{3})+|\\d?(,\\d\\d)*,\\d{3})(\\.\\d*)?")
-
-private fun tempNumber(s: String): String =
-    if (TEMP_GROUPED.matches(s)) s.replace(",", "")
-    else if (s.count { it == ',' } == 1 && '.' !in s) s.replace(',', '.') else s
-
-// দুই দিকে সমান রাউন্ডিং (HALF_UP); আগে 9 ঘরে গোল করে ফ্লোটের ত্রুটি সরানো হয়
-private fun tempRound(x: Double): String {
-    val r = BigDecimal(x).setScale(9, java.math.RoundingMode.HALF_UP).setScale(2, java.math.RoundingMode.HALF_UP)
-    return if (r.signum() == 0) "0" else r.stripTrailingZeros().toPlainString()
-}
-
-// ± বোতামের জন্য: দুই দশমিকে গোল না করা মান
-private fun tempExact(x: Double): String {
-    val r = BigDecimal(x).setScale(9, java.math.RoundingMode.HALF_UP)
-    return if (r.signum() == 0) "0" else r.stripTrailingZeros().toPlainString()
-}
-
 @Composable
-private fun Input(v: String, modifier: Modifier, unit: String? = null, onUnit: () -> Unit = {}, clean: (String) -> String = ::typed, set: (String) -> Unit) {
+private fun Input(v: String, modifier: Modifier, unit: String? = null, onUnit: () -> Unit = {}, set: (String) -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     var focused by remember { mutableStateOf(false) }
     Row(
@@ -89,7 +66,7 @@ private fun Input(v: String, modifier: Modifier, unit: String? = null, onUnit: (
         }
         val side = if (unit == null) TextAlign.Start else TextAlign.End
         BasicTextField(
-            if (Lang.bnNum) Lang.ui(v) else v, { set(clean(it)) },
+            if (Lang.bnNum) Lang.ui(v) else v, { set(typed(it)) },
             Modifier.weight(.52f).onFocusChanged { focused = it.isFocused }.padding(start = if (unit == null) 12.dp else 6.dp, end = 16.dp),
             textStyle = TextStyle(color = Theme.p.txt, fontSize = if (unit == null) 18.sp else 22.sp, textAlign = side), singleLine = true,
             cursorBrush = SolidColor(Theme.acc), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -220,35 +197,30 @@ fun TempPage(onBack: () -> Unit) {
     val prefs = remember { context.getSharedPreferences("tools", Context.MODE_PRIVATE) }
     var src by remember { mutableStateOf(0) }
     var value by remember { mutableStateOf("") }
-    val number = tempNumber(value)
-    val v = number.toDoubleOrNull()
+    val v = value.toDoubleOrNull()
     val c = v?.let { if (src == 0) it else if (src == 1) (it - 32) * 5 / 9 else it - 273.15 }
-    val error = if (number in listOf("", "-", ".", "-.")) "" else if (v == null || c == null) "সঠিক সংখ্যা লিখুন"
+    val error = if (value in listOf("", "-", ".", "-.")) "" else if (v == null || c == null) "সঠিক সংখ্যা লিখুন"
         else if (Math.abs(v) > 1e9) "সংখ্যাটি অনেক বড়"
         else if (c < -273.15 - 1e-9) tr("পরম শূন্যের (−273.15°C) নিচে তাপমাত্রা সম্ভব নয়", "Temperature below absolute zero (−273.15°C) is not possible") else ""
     val all = if (c != null && error.isEmpty()) listOf(c, c * 9 / 5 + 32, c + 273.15) else null
+    fun round(x: Double) = BigDecimal(Math.floor(x * 100 + .5) / 100).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+        .let { if (x * x < .000025) "0" else it }
     PageLanguage(prefs, "sl_temp")
     ToolPage(tr("তাপমাত্রা রূপান্তর", "Temperature converter"), onBack, trailing = { LangPill(prefs, "sl_temp") }) {
         listOf(tr("সেলসিয়াস (°C)", "Celsius (°C)"), tr("ফারেনহাইট (°F)", "Fahrenheit (°F)"), tr("কেলভিন (K)", "Kelvin (K)")).forEachIndexed { i, label ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(label, color = Theme.p.txt.copy(alpha = .85f), fontSize = 15.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val shown = if (i == src) value else all?.let { tempRound(it[i]) } ?: ""
-                    Input(shown, Modifier.weight(1f), clean = ::typedTemp) { src = i; value = it }
-                    if (i < 2) Box(Modifier.height(52.dp).clip(RoundedCornerShape(14.dp)).background(Theme.p.key).clickable {
-                        // অন্য ঘরের ভুল/অসম্পূর্ণ ইনপুট থাকলে খালি ঘরের ± কিছু মুছবে না
-                        if (i == src || value.isEmpty() || all != null) {
-                            val now = if (i == src) value else all?.let { tempExact(it[i]) } ?: ""
-                            value = if (now.startsWith("-")) now.drop(1) else "-$now"
-                            src = i
-                        }
+                    val shown = if (i == src) value else all?.let { round(it[i]) } ?: ""
+                    Input(shown, Modifier.weight(1f)) { src = i; value = it }
+                    if (i < 2) Box(Modifier.height(52.dp).clip(RoundedCornerShape(14.dp)).background(Theme.p.key).clickable { value = if (shown.startsWith("-")) shown.drop(1) else "-$shown"; src = i
                     }.padding(horizontal = 18.dp), Alignment.Center) { Text("±", color = Theme.acc, fontSize = 20.sp) }
                 }
             }
         }
         if (error.isNotEmpty()) Text(error, color = Theme.acc, fontSize = 15.sp)
         if (all != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Theme.p.panel).padding(18.dp)) {
-            val line = "${fmtNum(tempRound(all[0]))}°C = ${fmtNum(tempRound(all[1]))}°F = ${fmtNum(tempRound(all[2]))} K".replace("-", "−")
+            val line = "${round(all[0])}°C = ${round(all[1])}°F = ${round(all[2])} K".replace("-", "−")
             Text(line, color = Theme.acc, fontSize = 24.sp)
             CopyShare(line)
         }

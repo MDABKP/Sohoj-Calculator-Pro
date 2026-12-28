@@ -117,6 +117,8 @@ internal fun ToolPage(
     trailing: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    DisposableEffect(Unit) { onDispose { focus.clearFocus(force = true) } }
     BackHandler(onBack = onBack)
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Theme.p.bg).clickable(remember { MutableInteractionSource() }, null) {}.imePadding()) {
@@ -154,7 +156,7 @@ private fun Pick(title: String, empty: String, value: Int, shown: String, option
     Row(
         modifier.height(48.dp).clip(shape).background(Theme.p.key)
             .border(1.5.dp, if (lit) Theme.acc else Theme.p.txt.copy(alpha = .32f), shape)
-            .clickable { PickSheet.request = PickRequest(title, listOf(0 to empty) + options, value, scrollTo, set) }
+            .clickable { PickSheet.request = PickRequest(title, listOf(0 to empty) + options, value, scrollTo, set, dimZero = true) }
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -13,11 +13,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
 
-class PickRequest(val title: String, val options: List<Pair<Int, String>>, val selected: Int, val scrollTo: Int, val set: (Int) -> Unit)
+class PickRequest(val title: String, val options: List<Pair<Int, String>>, val selected: Int, val scrollTo: Int, val set: (Int) -> Unit, val dimZero: Boolean = false)
 
 /** পুরোনো অ্যাপের নিচ থেকে ওঠা তালিকা-প্যানেল (.usw .ush .uit) */
 object PickSheet {
@@ -28,6 +29,9 @@ object PickSheet {
         val r = request ?: return
         val shown = remember(r) { Animatable(0f) }
         val scope = rememberCoroutineScope()
+        // তালিকা খোলার সাথে সাথে কিবোর্ড বন্ধ
+        val focus = LocalFocusManager.current
+        LaunchedEffect(r) { focus.clearFocus(force = true) }
         LaunchedEffect(r) { shown.animateTo(1f, tween(320, easing = CubicBezierEasing(.2f, .85f, .25f, 1f))) }
         DisposableEffect(Unit) { onDispose { request = null } }
         fun close() {
@@ -56,7 +60,7 @@ object PickSheet {
                 LazyColumn(state = list, modifier = Modifier.weight(1f, fill = false), contentPadding = PaddingValues(8.dp)) {
                     items(r.options) { (value, name) ->
                         val on = value == r.selected
-                        val color = if (on) Theme.acc else if (value == 0) Theme.p.dim else Theme.p.txt
+                        val color = if (on) Theme.acc else if (value == 0 && r.dimZero) Theme.p.dim else Theme.p.txt
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                                 .background(if (on) Theme.acc.copy(alpha = .22f) else Color.Transparent)

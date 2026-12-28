@@ -175,7 +175,7 @@ fun Drawer(open: Boolean, version: String, onClose: () -> Unit, onPick: (String)
                 GROUPS.forEach { (title, items) ->
                     i += 1
                     Text(
-                        title, Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 5.dp),
+                        if (Lang.en && title == "রূপান্তর") "Converters" else title, Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 5.dp),
                         color = DIM_C, fontSize = 14.sp, lineHeight = 16.sp, letterSpacing = .56.sp, fontWeight = FontWeight.Medium
                     )
                     items.forEach { item ->

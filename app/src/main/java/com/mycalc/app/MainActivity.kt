@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
 
     private fun pick(key: String) {
         when (key) {
-            "mode" -> { Cfg.shop = !Cfg.shop; Cfg.save(); engine.clearForMode(); save() }
+            "mode" -> { Feedback.tap(this); window.decorView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); Cfg.shop = !Cfg.shop; Cfg.save(); engine.clearForMode(); save() }
             "cl", "age", "pc", "tm", "temp", "wt", "len", "vl", "db", "time" -> { menuOpen = false; tool = key }
             "hist" -> { menuOpen = false; toggleHist(true) }
             "about" -> { menuOpen = false; aboutOpen = true }

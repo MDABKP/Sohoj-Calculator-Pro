@@ -58,6 +58,7 @@ object Lang {
 }
 
 private val RULES: List<Pair<Regex, (List<String>) -> String>> = listOf(
+    Regex("(?s)(.*(কাঠ|CFT|ঘনমিটার|বেড়|পুরুত্ব|প্রস্থ|দৈর্ঘ্য|ছাল).*)") to { g -> woodEnglish(g[1]) },
     Regex("সংস্করণ (.+)") to { g -> "Version ${g[1]}" },
     Regex("নোট: (.+)") to { g -> "Note: " + g[1].replace(Regex("\\(([^()]*)-এর ([^()]*%)\\)"), "($2 of $1)") },
     Regex("(\\d+) বছর (\\d+) মাস (\\d+) দিন") to { g -> "${g[1]} years ${g[2]} months ${g[3]} days" },
@@ -80,6 +81,7 @@ private val RULES: List<Pair<Regex, (List<String>) -> String>> = listOf(
 )
 
 private val EN = mapOf(
+    "ফুট" to "ft", "হাত" to "Hat", "সব মুছুন" to "Clear all",
     "দিন বাছুন" to "Choose day", "মাস বাছুন" to "Choose month", "সাল বাছুন" to "Choose year",
     "অংশ" to "Part",
     "আগের সংখ্যা" to "Old number",

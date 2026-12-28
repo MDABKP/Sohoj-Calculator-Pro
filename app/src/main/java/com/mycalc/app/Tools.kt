@@ -216,7 +216,8 @@ fun AgePage(onBack: () -> Unit) {
     var lit by remember { mutableStateOf(false) }
     LaunchedEffect(flash) { if (flash > 0) { lit = true; delay(700); lit = false } }
     val soft = Theme.p.txt.copy(alpha = .85f)
-    ToolPage("বয়সের ক্যালকুলেটর", onBack) {
+    PageLanguage(prefs, "sl_age")
+    ToolPage("বয়সের ক্যালকুলেটর", onBack, trailing = { LangPill(prefs, "sl_age") }) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("জন্মতারিখ", color = soft, fontSize = 15.sp)
             DateRow(birth) { birth = it; prefs.edit().putString("birth", it.joinToString("-")).apply() }

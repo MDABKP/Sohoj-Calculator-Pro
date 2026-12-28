@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
     private fun pick(key: String) {
         when (key) {
             "mode" -> { Cfg.shop = !Cfg.shop; Cfg.save(); engine.clearForMode(); save() }
-            "cl", "age", "pc" -> { menuOpen = false; tool = key }
+            "cl", "age", "pc", "tm", "temp", "wt", "len", "vl", "db", "time" -> { menuOpen = false; tool = key }
             "hist" -> { menuOpen = false; toggleHist(true) }
             "about" -> { menuOpen = false; aboutOpen = true }
             "set" -> { menuOpen = false; settingsOpen = true }
@@ -259,7 +259,10 @@ class MainActivity : ComponentActivity() {
         }
         if (tool.isNotEmpty()) Box(Modifier.fillMaxSize().background(BG).systemBarsPadding()) {
             when (tool) {
+                "tm" -> WoodPage({ tool = "" }) { engine.onHistory(it) }
                 "cl" -> ClothPage({ tool = "" }) { engine.onHistory(it) }
+                "temp" -> TempPage { tool = "" }
+                "wt", "len", "vl", "db", "time" -> key(tool) { ConvertPage(tool) { tool = "" } }
                 "age" -> AgePage { tool = "" }
                 else -> PercentPage({ tool = "" }) { engine.onHistory(it) }
             }

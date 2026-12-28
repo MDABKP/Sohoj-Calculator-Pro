@@ -419,7 +419,7 @@ private fun Entry(
             // বাঁ পাশে সময়, তার নিচে মোডের ট্যাগ; ডান পাশে হিসাব
             Column(Modifier.alignByBaseline()) {
                 Text(clock(item.t), color = HTXT, fontSize = 13.sp)
-                if (item.u.isEmpty()) {  // কাপড়ের সেভ করা হিসাবে মোড ট্যাগ নেই
+                if (item.u.isEmpty() && item.x.isEmpty() && !item.e.endsWith("CFT")) {  // টুল থেকে সেভ করা হিসাবে মোড ট্যাগ নেই
                 // দুই মোডেই একই রং; লেখা বর্ডারের ঠিক মাঝে
                 Box(
                     Modifier.padding(top = 3.dp).heightIn(min = 16.dp)

@@ -180,7 +180,7 @@ private fun load(s: String?): List<Tab> {
 
 private fun store(d: List<Tab>) = d.joinToString("#") { t -> t.rate + ";" + t.rows.joinToString(";") { "${it.a}|${it.b}|${it.p}|${it.q}" } }
 
-private fun clean(s: String, dot: Boolean): String {
+internal fun clean(s: String, dot: Boolean): String {
     val x = s.map { if (it in '০'..'৯') '0' + (it - '০') else it }.filter { it in '0'..'9' || (dot && it == '.') }.joinToString("")
     val k = x.indexOf('.')
     return (if (k < 0) x else x.substring(0, k + 1) + x.substring(k + 1).replace(".", "")).take(20)
@@ -195,7 +195,7 @@ private fun Modifier.topLine(): Modifier {
 }
 
 @Composable
-private fun Field(label: String, v: String, modifier: Modifier, hint: String = "", dot: Boolean = true, wide: Boolean = false, focus: FocusRequester? = null, set: (String) -> Unit) {
+internal fun Field(label: String, v: String, modifier: Modifier, hint: String = "", dot: Boolean = true, wide: Boolean = false, focus: FocusRequester? = null, set: (String) -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, if (wide) Modifier else Modifier.fillMaxWidth(), color = soft(.88f), fontSize = if (wide) 15.sp else 13.5.sp,
             fontWeight = FontWeight.SemiBold, textAlign = if (wide) TextAlign.Start else TextAlign.Center, maxLines = 1)

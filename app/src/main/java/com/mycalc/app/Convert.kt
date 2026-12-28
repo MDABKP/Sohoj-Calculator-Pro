@@ -203,8 +203,10 @@ fun TempPage(onBack: () -> Unit) {
         else if (Math.abs(v) > 1e9) "সংখ্যাটি অনেক বড়"
         else if (c < -273.15 - 1e-9) tr("পরম শূন্যের (−273.15°C) নিচে তাপমাত্রা সম্ভব নয়", "Temperature below absolute zero (−273.15°C) is not possible") else ""
     val all = if (c != null && error.isEmpty()) listOf(c, c * 9 / 5 + 32, c + 273.15) else null
-    fun round(x: Double) = BigDecimal(Math.floor(x * 100 + .5) / 100).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-        .let { if (x * x < .000025) "0" else it }
+    // দশমিকের ২ ঘর; অর্ধেক হলে শূন্য থেকে দূরে যায়, তাই ধনাত্মক ও ঋণাত্মক একই নিয়মে রাউন্ড হয়
+    // (আগে ১২ অঙ্কে ছেঁটে নেওয়া হয়, যাতে ভগ্নাংশের সূক্ষ্ম ভুল ফল না বদলায়)
+    fun round(x: Double) = BigDecimal.valueOf(x).round(MathContext(12)).setScale(2, java.math.RoundingMode.HALF_UP)
+        .let { if (it.signum() == 0) "0" else it.stripTrailingZeros().toPlainString() }
     PageLanguage(prefs, "sl_temp")
     ToolPage(tr("তাপমাত্রা রূপান্তর", "Temperature converter"), onBack, trailing = { LangPill(prefs, "sl_temp") }) {
         listOf(tr("সেলসিয়াস (°C)", "Celsius (°C)"), tr("ফারেনহাইট (°F)", "Fahrenheit (°F)"), tr("কেলভিন (K)", "Kelvin (K)")).forEachIndexed { i, label ->

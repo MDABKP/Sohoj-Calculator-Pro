@@ -298,7 +298,7 @@ fun AboutPage(version: String, onBack: () -> Unit) {
             Pill("সংস্করণ $version", DIM_C, Modifier.padding(top = 6.dp), 13, 4, 14)
             UpdateSection(version)
             if (StartTime.text.isNotEmpty()) {
-                Text(StartTime.text, Modifier.padding(top = 2.dp), color = DIM_C, fontSize = 12.5.sp, textAlign = TextAlign.Center)
+                Text(StartTime.text, Modifier.padding(top = if (Updater.found > 0) 10.dp else 2.dp), color = DIM_C, fontSize = 12.5.sp, textAlign = TextAlign.Center)
             }
             AboutBox(Modifier.padding(top = 10.dp)) {
                 Text("তৈরি করেছেন", color = DIM_C, fontSize = 12.sp, lineHeight = 14.sp)

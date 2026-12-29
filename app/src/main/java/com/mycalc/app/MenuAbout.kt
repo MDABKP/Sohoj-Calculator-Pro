@@ -1,5 +1,6 @@
 package com.mycalc.app
 
+import androidx.compose.ui.draw.drawBehind
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.animation.*
@@ -167,7 +168,7 @@ fun Drawer(open: Boolean, version: String, onClose: () -> Unit, onPick: (String)
                 AppIcon(Modifier.size(38.dp).shadow(8.dp, RoundedCornerShape(11.dp)).clip(RoundedCornerShape(11.dp)))
                 Spacer(Modifier.width(13.dp))
                 Column {
-                    Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.ExtraBold)
                     Text("সংস্করণ $version", Modifier.padding(top = 2.dp).offset(y = 1.dp), color = DIM_C, fontSize = 12.5.sp, lineHeight = 15.sp)
                 }
             }
@@ -222,15 +223,30 @@ private fun MenuRow(item: Item, onPick: (String) -> Unit, modifier: Modifier) {
     // ইংরেজিতে লেখা একটু ছোট ও মোটা
     val size = if (Lang.en) 16 else 17
     val weight = if (Lang.en) FontWeight.SemiBold else FontWeight.Normal
+    // মোড বদলালে সারিটা এক ঝলক রং ধরে, আর আইকনটা একটু ফুলে ওঠে
+    val pulse = remember { Animatable(0f) }
+    var lastShop by remember { mutableStateOf(Cfg.shop) }
+    LaunchedEffect(Cfg.shop) {
+        if (mode && lastShop != Cfg.shop) {
+            lastShop = Cfg.shop
+            pulse.snapTo(0f)
+            pulse.animateTo(1f, tween(Cfg.ms(550), easing = LinearEasing))
+        }
+    }
+    fun wave() = kotlin.math.sin(pulse.value * Math.PI).toFloat().coerceIn(0f, 1f)
+    val flash = ACC_C
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(if (pressed && !mode) Color(0x33808080) else Color.Transparent)
+            .drawBehind { if (mode) drawRect(flash.copy(alpha = .22f * wave())) }
             .then(if (mode) Modifier else Modifier.clickable(source, null) { onPick(item.key) })
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(32.dp).shadow(6.dp, RoundedCornerShape(10.dp))
+            Modifier.size(32.dp)
+                .graphicsLayer { val k = 1f + .22f * wave(); scaleX = k; scaleY = k }
+                .shadow(6.dp, RoundedCornerShape(10.dp))
                 .background(Brush.linearGradient(listOf(Color(item.from), Color(item.to))), RoundedCornerShape(10.dp)),
             Alignment.Center
         ) { LineIcon(item.path, Color.White, Modifier.size(20.dp)) }
@@ -256,7 +272,7 @@ private fun ModeSwitch(on: Boolean, onToggle: () -> Unit) {
         Alignment.Center
     ) {
         Box(Modifier.size(40.dp, 20.dp).background(ACC_C, RoundedCornerShape(10.dp)).padding(2.dp), Alignment.CenterStart) {
-            Box(Modifier.offset(x = x).size(16.dp).shadow(5.dp, RoundedCornerShape(50)).background(Color.White, RoundedCornerShape(50)))
+            Box(Modifier.offset(x = x).size(16.dp).shadow(9.dp, RoundedCornerShape(50)).background(Color.White, RoundedCornerShape(50)))
         }
     }
 }
@@ -297,7 +313,7 @@ fun AboutPage(version: String, onBack: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             AppIcon(Modifier.size(52.dp).shadow(12.dp, RoundedCornerShape(13.dp)).clip(RoundedCornerShape(13.dp)))
             Spacer(Modifier.height(8.dp))
-            Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+            Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.ExtraBold)
             Pill("সংস্করণ $version", DIM_C, Modifier.padding(top = 6.dp), 13, 4, 14)
             UpdateSection(version)
             if (StartTime.text.isNotEmpty()) {

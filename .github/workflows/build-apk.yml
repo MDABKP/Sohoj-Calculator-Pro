@@ -58,7 +58,7 @@ jobs:
           APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs "$APK"
           mkdir -p dist
-          cp "$APK" "dist/Calculator-Test-v0.${{ github.run_number }}.apk"
+          cp "$APK" "dist/Sohoj-Calculator-Pro-v0.${{ github.run_number }}.apk"
       - name: Remove keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/release.keystore"
@@ -66,5 +66,5 @@ jobs:
         with:
           tag_name: v${{ github.run_number }}
           target_commitish: ${{ env.BUILD_SHA }}
-          name: Calculator Test v0.${{ github.run_number }}
+          name: Sohoj Calculator Pro v0.${{ github.run_number }}
           files: dist/*.apk

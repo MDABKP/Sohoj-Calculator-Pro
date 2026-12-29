@@ -398,10 +398,10 @@ class MainActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.weight(1f))
             }
+            // শাটার যত নামে, লেখা তত ধীরে ধীরে ছোট হয় (হঠাৎ লাফ দেয় না)
+            val subSize = 30f - 8f * shut
+            val mainSize = 76f - 32f * shut
             Box {
-                // শাটার যত নামে, লেখা তত ধীরে ধীরে ছোট হয় (হঠাৎ লাফ দেয় না)
-                val subSize = 30f - 8f * shut
-                val mainSize = 76f - 32f * shut
                 val subBox = Modifier.height((48f - 12f * shut).dp).padding(bottom = 8.dp)
                 Line(s.sub, subSize, subSize, DIM, FontWeight.Normal, subBox, fade = 30.dp)
                 if (ghost != null && ghost.sub.isNotEmpty()) Line(ghost.sub, subSize, subSize, DIM, FontWeight.Normal, ghostMotion().then(subBox), fade = 30.dp)

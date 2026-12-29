@@ -4,5 +4,5 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "SohojCalculatorTest"
+rootProject.name = "SohojCalculatorPro"
 include(":app")

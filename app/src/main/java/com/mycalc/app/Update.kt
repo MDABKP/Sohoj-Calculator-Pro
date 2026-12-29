@@ -15,7 +15,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
 
-private const val REPO = "MDABKP/calculator-native-test"
+private const val REPO = "MDABKP/Sohoj-Calculator-Pro"
 private const val PAGE = "https://github.com/$REPO/releases/latest"
 
 /** আপডেট দেখা, নামানো ও ইনস্টল। পেজ বন্ধ করলেও অবস্থা থেকে যায় */
@@ -126,7 +126,7 @@ object Updater {
         // আগে পুরো নামানো থাকলে আবার নামায় না
         if (valid(app, apk)) return apk
         val part = File(app.cacheDir, "update.part")
-        val c = open("https://github.com/$REPO/releases/download/v$n/Calculator-Test-v0.$n.apk")
+        val c = open("https://github.com/$REPO/releases/download/v$n/Sohoj-Calculator-Pro-v0.$n.apk")
         try {
             check(c.responseCode == 200)
             val total = c.contentLength.toLong()

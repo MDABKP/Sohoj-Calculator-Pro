@@ -8,7 +8,7 @@ android {
     namespace = "com.mycalc.app"
     compileSdk = 34
     defaultConfig {
-        applicationId = "com.mycalc.app.test"
+        applicationId = "com.mycalc.pro"
         minSdk = 22
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()

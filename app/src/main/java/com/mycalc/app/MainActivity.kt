@@ -40,6 +40,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.*
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -238,21 +239,29 @@ class MainActivity : ComponentActivity() {
                     commitDelete()
                 }
             }
-            val padHeight by animateDpAsState(
-                if (histOpen && !histClosing) 0.dp else maxHeight * 0.6f,
-                tween(350, easing = androidx.compose.animation.core.CubicBezierEasing(.25f, .1f, .25f, 1f)), label = "pad"
+            // শাটার: 0 = বন্ধ, 1 = পুরো নামানো। কিপ্যাড নিজের জায়গায় স্থির থাকে
+            val drop by animateFloatAsState(
+                if (histOpen && !histClosing) 1f else 0f,
+                tween(350, easing = androidx.compose.animation.core.CubicBezierEasing(.25f, .1f, .25f, 1f)), label = "shutter"
             )
             val padFull = maxHeight * 0.6f
-            Column(Modifier.widthIn(max = 480.dp).fillMaxSize()) {
-                Display(screen, actions, Modifier.weight(1f).then(Intro.display()), { Modifier.graphicsLayer { translationY = (1 - rise.value) * riseFrom.dp.toPx(); alpha = rise.value } }, ghost, { Modifier.graphicsLayer { translationY = -fly.value * 120.dp.toPx(); alpha = 1 - fly.value } }) { engine.paste(it); refresh() }
-                Box(Modifier.fillMaxWidth().height(padHeight).then(if (Intro.running) Modifier else Modifier.clipToBounds())) {
-                    // বোতামগুলোর মাপ একই থাকে, শুধু ঢাকা পড়ে — তাই প্রতি ফ্রেমে নতুন করে মাপতে হয় না
-                    Pad(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(padFull)) {
-                        val old = screen
-                        engine.press(it); refresh(); move(it)
-                        if (it == "C") flyAway(old)
-                    }
+            val closed = maxHeight - padFull
+            // খোলা অবস্থায় নিচের এক সারি বোতাম দেখা যায়
+            val peek = (padFull - 69.dp) / 6 + 12.dp
+            val opened = maxHeight - peek
+            Box(Modifier.widthIn(max = 480.dp).fillMaxSize()) {
+                Pad(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(padFull)) {
+                    val old = screen
+                    engine.press(it); refresh(); move(it)
+                    if (it == "C") flyAway(old)
                 }
+                if (drop > 0f) Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(padFull)
+                        .background(Color.Black.copy(alpha = .5f * drop.coerceIn(0f, 1f)))
+                        .pointerInput(Unit) { detectVerticalDragGestures { change, amount -> change.consume(); if (amount < -4f) toggleHist(false) } }
+                        .clickable(remember { MutableInteractionSource() }, null) { toggleHist(false) }
+                )
+                Display(screen, actions, Modifier.zIndex(if (drop > 0f) 1f else -1f).height(closed + (opened - closed) * drop).then(Intro.display()), { Modifier.graphicsLayer { translationY = (1 - rise.value) * riseFrom.dp.toPx(); alpha = rise.value } }, ghost, { Modifier.graphicsLayer { translationY = -fly.value * 120.dp.toPx(); alpha = 1 - fly.value } }) { engine.paste(it); refresh() }
             }
             if (removed.isNotEmpty()) UndoBar(Modifier.align(Alignment.BottomCenter))
             SystemFont { Drawer(menuOpen, version, onClose = { menuOpen = false }, onPick = { pick(it) }) }
@@ -353,7 +362,7 @@ class MainActivity : ComponentActivity() {
                 .nestedScroll(pullUp)
                 .background(
                     // হালকা থিমে ইতিহাস খোলা থাকলে পেছনের রং বদলায় (পুরোনো অ্যাপের মতো)
-                    if (histOpen && Theme.p.id in listOf("light", "cream", "cpastel")) BG else PANEL,
+                    if (histOpen) (if (Theme.p.id in listOf("light", "cream", "cpastel")) BG else PANEL).copy(alpha = .95f) else PANEL,
                     RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
                 )
                 .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 16.dp)

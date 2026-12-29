@@ -167,7 +167,7 @@ fun Drawer(open: Boolean, version: String, onClose: () -> Unit, onPick: (String)
                 AppIcon(Modifier.size(38.dp).shadow(8.dp, RoundedCornerShape(11.dp)).clip(RoundedCornerShape(11.dp)))
                 Spacer(Modifier.width(13.dp))
                 Column {
-                    Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 18.5.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
                     Text("সংস্করণ $version", Modifier.padding(top = 2.dp).offset(y = 1.dp), color = DIM_C, fontSize = 12.5.sp, lineHeight = 15.sp)
                 }
             }
@@ -297,7 +297,7 @@ fun AboutPage(version: String, onBack: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             AppIcon(Modifier.size(52.dp).shadow(12.dp, RoundedCornerShape(13.dp)).clip(RoundedCornerShape(13.dp)))
             Spacer(Modifier.height(8.dp))
-            Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 18.5.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
             Pill("সংস্করণ $version", DIM_C, Modifier.padding(top = 6.dp), 13, 4, 14)
             UpdateSection(version)
             if (StartTime.text.isNotEmpty()) {

@@ -81,9 +81,9 @@ private fun Input(v: String, modifier: Modifier, unit: String? = null, onUnit: (
 }
 
 @Composable
-private fun Pill(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.clip(RoundedCornerShape(12.dp)).background(if (on) Theme.acc else Theme.p.key).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 11.dp), Alignment.Center) {
-        Text(label, color = if (on) Color.White else Theme.p.txt, fontSize = 14.sp, textAlign = TextAlign.Center)
+private fun Pill(label: String, on: Boolean, modifier: Modifier = Modifier, size: Int = 14, pad: Int = 11, onClick: () -> Unit) {
+    Box(modifier.clip(RoundedCornerShape(12.dp)).background(if (on) Theme.acc else Theme.p.key).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = pad.dp), Alignment.Center) {
+        Text(label, color = if (on) Color.White else Theme.p.txt, fontSize = size.sp, textAlign = TextAlign.Center, maxLines = 1)
     }
 }
 
@@ -174,8 +174,8 @@ fun ConvertPage(kind: String, onBack: () -> Unit) {
     ToolPage(title, onBack, pinned = { if (kind == "wt") fields() }, trailing = { LangPill(prefs, "sl_$kind") }) {
         if (kind != "wt") fields()
         if (kind == "db") Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(1024 to tr("1024 (কম্পিউটার)", "1024 (computer)"), 1000 to tr("1000 (স্টোরেজ কোম্পানি)", "1000 (storage makers)")).forEach { (b, name) ->
-                Pill(name, base == b, Modifier.weight(1f).height(42.dp)) { base = b; prefs.edit().putInt("dbbase", b).apply() }
+            listOf(1024 to tr("1024 (কম্পিউটার)", "1024 (computer)"), 1000 to tr("1000 (স্টোরেজ)", "1000 (storage)")).forEach { (b, name) ->
+                Pill(name, base == b, Modifier.weight(1f).height(36.dp), size = 12, pad = 4) { base = b; prefs.edit().putInt("dbbase", b).apply() }
             }
         }
         if (error.isNotEmpty()) Text(error, color = Theme.acc, fontSize = 15.sp)

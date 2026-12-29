@@ -106,14 +106,18 @@ private fun CopyShare(text: String) {
 fun ConvertPage(kind: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tools", Context.MODE_PRIVATE) }
-    var common by remember { mutableStateOf(true) }
+    var common by remember { mutableStateOf(prefs.getBoolean("wtcommon", true)) }
     var base by remember { mutableStateOf(prefs.getInt("dbbase", 1024)) }
     val list = when (kind) { "wt" -> if (common) WEIGHT_COMMON else WEIGHT; "len" -> LENGTH; "vl" -> LIQUID; "db" -> data(base.toDouble()); else -> TIME }
     val def = when (kind) { "wt" -> 10 to (if (common) 11 else 9); "len" -> 7 to 4; "vl" -> 4 to 0; "db" -> 4 to 3; else -> 6 to 5 }
     val key = kind + if (kind == "wt" && common) "c" else ""
     var unit by remember(key) { mutableStateOf(listOf(prefs.getInt("u1$key", def.first), prefs.getInt("u2$key", def.second))) }
-    var value by remember(key) { mutableStateOf("") }
-    var src by remember(key) { mutableStateOf(0) }
+    var value by remember(key) { mutableStateOf(prefs.getString("in_$key", "") ?: "") }
+    var src by remember(key) { mutableStateOf(prefs.getInt("side_$key", 0)) }
+    // লেখা সংখ্যা মনে রাখে, পাতা থেকে বেরিয়ে ফিরলেও থাকে
+    val keep = value
+    val side = src
+    SideEffect { prefs.edit().putString("in_$key", keep).putInt("side_$key", side).putBoolean("wtcommon", common).apply() }
     fun pick(i: Int, u: Int) {
         unit = unit.toMutableList().also { it[i] = u }
         prefs.edit().putInt("u${i + 1}$key", u).apply()
@@ -195,8 +199,11 @@ fun ConvertPage(kind: String, onBack: () -> Unit) {
 fun TempPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tools", Context.MODE_PRIVATE) }
-    var src by remember { mutableStateOf(0) }
-    var value by remember { mutableStateOf("") }
+    var src by remember { mutableStateOf(prefs.getInt("side_temp", 0)) }
+    var value by remember { mutableStateOf(prefs.getString("in_temp", "") ?: "") }
+    val keep = value
+    val side = src
+    SideEffect { prefs.edit().putString("in_temp", keep).putInt("side_temp", side).apply() }
     val v = value.toDoubleOrNull()
     val c = v?.let { if (src == 0) it else if (src == 1) (it - 32) * 5 / 9 else it - 273.15 }
     val error = if (value in listOf("", "-", ".", "-.")) "" else if (v == null || c == null) "সঠিক সংখ্যা লিখুন"

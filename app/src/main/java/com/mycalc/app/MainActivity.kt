@@ -353,9 +353,10 @@ class MainActivity : ComponentActivity() {
         }
         val ink = android.graphics.Rect()
         paint.getTextBounds(text, 0, text.length, ink)
-        val width = with(density) { ink.width().toDp() } + 16.dp
+        val width = with(density) { ink.width().toDp() } + 12.dp
+        val height = with(density) { ink.height().toDp() } + 6.dp
         androidx.compose.foundation.Canvas(
-            Modifier.padding(end = 8.dp).size(width, 17.dp)
+            Modifier.padding(end = 8.dp).size(width, height)
                 .border(1.dp, DIM.copy(alpha = .45f), RoundedCornerShape(50))
                 .semantics { contentDescription = text }
         ) {

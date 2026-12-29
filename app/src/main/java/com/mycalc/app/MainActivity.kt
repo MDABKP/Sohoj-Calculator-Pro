@@ -41,9 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.*
 import androidx.compose.ui.zIndex
-import kotlin.math.roundToInt
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -243,35 +241,38 @@ class MainActivity : ComponentActivity() {
                 }
             }
             // শাটার: 0 = বন্ধ, 1 = পুরো নামানো। কিপ্যাড নিজের জায়গায় স্থির থাকে
-            val drop = animateFloatAsState(
-                if (histOpen && !histClosing) 1f else 0f,
-                tween(350, easing = androidx.compose.animation.core.CubicBezierEasing(.25f, .1f, .25f, 1f)), label = "shutter"
-            )
+            // বাম মেনুর মতো একই গতি: আগে তালিকা তৈরি হয়, তারপর শাটার পিছলে নামে
+            val drop = remember { Animatable(0f) }
+            LaunchedEffect(histOpen, histClosing) {
+                if (histOpen && !histClosing) {
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    drop.animateTo(1f, tween(Cfg.ms(420), easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .85f, .25f, 1f)))
+                } else if (histOpen) {
+                    drop.animateTo(0f, tween(Cfg.ms(300), easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f)))
+                    histOpen = false
+                    histClosing = false
+                }
+            }
             val padFull = maxHeight * 0.6f
             val closed = maxHeight - padFull
             // খোলা অবস্থায় নিচে অল্প একটু কিপ্যাড দেখা যায়
             val peek = 28.dp
             val opened = maxHeight - peek
-            // প্রতি ফ্রেমে পুরো পর্দা নতুন করে না এঁকে, শুধু দরকারি অংশ নড়ে
-            val moving by remember { derivedStateOf { drop.value > 0f } }
-            Box(Modifier.widthIn(max = 480.dp).fillMaxSize()) {
+            Box(Modifier.widthIn(max = 480.dp).fillMaxSize().then(if (histOpen) Modifier.clipToBounds() else Modifier)) {
                 Pad(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(padFull)) {
                     val old = screen
                     engine.press(it); refresh(); move(it)
                     if (it == "C") flyAway(old)
                 }
-                if (moving) Box(
+                if (histOpen) Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(padFull)
                         .graphicsLayer { alpha = drop.value.coerceIn(0f, 1f) }
-                        .background(Color.Black.copy(alpha = if (lightPanel()) .5f else .35f))
+                        .background(Color.Black.copy(alpha = .5f))
                         .pointerInput(Unit) { detectVerticalDragGestures { change, amount -> change.consume(); if (amount < -4f) toggleHist(false) } }
                         .clickable(remember { MutableInteractionSource() }, null) { toggleHist(false) }
                 )
-                Display({ drop.value.coerceIn(0f, 1f) }, screen, actions, Modifier.zIndex(if (moving) 1f else -1f).layout { m, c ->
-                    val h = (closed + (opened - closed) * drop.value).roundToPx()
-                    val p = m.measure(c.copy(minHeight = h, maxHeight = h))
-                    layout(p.width, h) { p.place(0, 0) }
-                }.then(Intro.display()), { Modifier.graphicsLayer { translationY = (1 - rise.value) * riseFrom.dp.toPx(); alpha = rise.value } }, ghost, { Modifier.graphicsLayer { translationY = -fly.value * 120.dp.toPx(); alpha = 1 - fly.value } }) { engine.paste(it); refresh() }
+                Display({ drop.value.coerceIn(0f, 1f) }, screen, actions, Modifier.zIndex(if (histOpen) 1f else -1f).height(if (histOpen) opened else closed).graphicsLayer { if (histOpen) translationY = -(opened - closed).toPx() * (1f - drop.value) }.then(Intro.display()), { Modifier.graphicsLayer { translationY = (1 - rise.value) * riseFrom.dp.toPx(); alpha = rise.value } }, ghost, { Modifier.graphicsLayer { translationY = -fly.value * 120.dp.toPx(); alpha = 1 - fly.value } }) { engine.paste(it); refresh() }
             }
             if (removed.isNotEmpty()) UndoBar(Modifier.align(Alignment.BottomCenter))
             SystemFont { Drawer(menuOpen, version, onClose = { menuOpen = false }, onPick = { pick(it) }) }
@@ -372,28 +373,14 @@ class MainActivity : ComponentActivity() {
                 .nestedScroll(pullUp)
                 .background(
                     // হালকা থিমে ইতিহাস খোলা থাকলে পেছনের রং বদলায় (পুরোনো অ্যাপের মতো)
-                    if (histOpen) (if (lightPanel()) BG.copy(alpha = .93f) else PANEL.copy(alpha = .86f)) else PANEL,
+                    if (histOpen) (if (Theme.p.id in listOf("light", "cream", "cpastel")) BG else PANEL).copy(alpha = .95f) else PANEL,
                     RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
                 )
                 .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 16.dp)
         ) {
             if (histOpen) {
-                val show = remember { Animatable(0f) }
-                LaunchedEffect(histClosing) {
-                    if (histClosing) {
-                        show.animateTo(0f, tween(350, easing = androidx.compose.animation.core.CubicBezierEasing(.42f, 0f, 1f, 1f)))
-                        histOpen = false
-                        histClosing = false
-                    } else {
-                        withFrameNanos { }
-                        show.animateTo(1f, tween(350, easing = androidx.compose.animation.core.CubicBezierEasing(0f, 0f, .58f, 1f)))
-                    }
-                }
                 SystemFont {
-                    HistoryList(hist, selected, { selected = it }, actions, leaving, Modifier.weight(1f), Modifier.graphicsLayer {
-                        alpha = show.value
-                        translationY = -(if (histClosing) 60 else 36).dp.toPx() * (1 - show.value)
-                    })
+                    HistoryList(hist, selected, { selected = it }, actions, leaving, Modifier.weight(1f), Modifier)
                 }
             } else {
                 Row(Modifier.height(36.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -408,20 +395,22 @@ class MainActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.weight(1f))
             }
-            // শাটার যত নামে, লেখা তত ছোট হয়। ফন্ট না বদলে পুরো লাইনটা ছোট করা হয়, তাই লাফায় না
-            val subShrink = Modifier.shrink { 1f - shut() * 8f / 30f }
-            val mainShrink = Modifier.shrink { 1f - shut() * 32f / 76f }
+            // ইনপুট ও ফলাফল একই হারে, একই সময়ে ছোট-বড় হয়
+            Recompose {
+            val k = shut()
+            val subSize = 30f - 8f * k
+            val mainSize = 76f - 32f * k
             Box {
-                val subBox = subShrink.height(48.dp).padding(bottom = 8.dp)
-                Line(s.sub, 30f, 30f, DIM, FontWeight.Normal, subBox, fade = 30.dp)
-                if (ghost != null && ghost.sub.isNotEmpty()) Line(ghost.sub, 30f, 30f, DIM, FontWeight.Normal, ghostMotion().then(subBox), fade = 30.dp)
+                val subBox = Modifier.height((48f - 12f * k).dp).padding(bottom = 8.dp)
+                Line(s.sub, subSize, subSize, DIM, FontWeight.Normal, subBox, fade = 30.dp, lineFactor = 1.25f)
+                if (ghost != null && ghost.sub.isNotEmpty()) Line(ghost.sub, subSize, subSize, DIM, FontWeight.Normal, ghostMotion().then(subBox), fade = 30.dp, lineFactor = 1.25f)
             }
             // হিসাব আর ফলের মাঝের দাগ
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x8C808080)))
             Box {
                 Line(
-                    s.main, 76f, 36f, Theme.p.txt, FontWeight.Medium,
-                    motion().then(mainShrink).padding(top = 6.dp).combinedClickable(
+                    s.main, mainSize, 36f, Theme.p.txt, FontWeight.Medium,
+                    motion().padding(top = 6.dp).combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
@@ -429,8 +418,8 @@ class MainActivity : ComponentActivity() {
                     ), fade = 44.dp, lineFactor = 1.15f
                 )
                 if (ghost != null) Line(
-                    ghost.main, 76f, 36f, Theme.p.txt, FontWeight.Medium,
-                    ghostMotion().then(mainShrink).padding(top = 6.dp), fade = 44.dp, lineFactor = 1.15f
+                    ghost.main, mainSize, 36f, Theme.p.txt, FontWeight.Medium,
+                    ghostMotion().padding(top = 6.dp), fade = 44.dp, lineFactor = 1.15f
                 )
                 DropdownMenu(menu, { menu = false }, Modifier.background(Theme.p.key)) {
                     DropdownMenuItem(text = { Text("কপি", color = Theme.p.txt) }, onClick = {
@@ -449,6 +438,7 @@ class MainActivity : ComponentActivity() {
                     })
                 }
             }
+            }
             Handle(histOpen) { toggleHist(!histOpen || histClosing) }
             // নোট নিচের ফাঁকা জায়গায় বসে, তাই বাকি লেখা সরে না
             Box(Modifier.fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
@@ -456,6 +446,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /** ভেতরের লেখা বদলালে শুধু এই অংশ নতুন করে আঁকা হয় */
+    @Composable
+    private fun Recompose(content: @Composable () -> Unit) = content()
 
     /** ফলের নিচের তীর চিহ্ন: চাপলে আগের হিসাব খোলে বা বন্ধ হয় */
     @Composable
@@ -485,7 +479,7 @@ class MainActivity : ComponentActivity() {
             val measurer = rememberTextMeasurer()
             val width = constraints.maxWidth
             val fullWidth = maxWidth
-            fun style(size: Float) = TextStyle(color = color, fontSize = size.sp, fontWeight = weight)
+            fun style(size: Float) = TextStyle(color = color, fontSize = size.sp, fontWeight = weight, textMotion = TextMotion.Animated)
             var size = max
             while (size > min && measurer.measure(text, style(size), softWrap = false).size.width > width) size -= 1f
             val shown = if (lineFactor == null) style(size) else style(size).copy(
@@ -587,15 +581,3 @@ private val PANEL: Color get() = Theme.p.panel
 private val KEY: Color get() = Theme.p.key
 private val DIM: Color get() = Theme.p.dim
 private val ACC: Color get() = Theme.acc
-
-private fun lightPanel() = Theme.p.id in listOf("light", "cream", "cpastel")
-
-/** ডান কিনারা ঠিক রেখে লেখার পুরো লাইন ছোট করে (GPU দিয়ে, তাই মসৃণ) */
-private fun Modifier.shrink(scale: () -> Float) = layout { m, c ->
-    val k = scale()
-    val w = (c.maxWidth / k).roundToInt()
-    val p = m.measure(c.copy(minWidth = w, maxWidth = w))
-    layout(c.maxWidth, (p.height * k).roundToInt()) {
-        p.placeWithLayer(0, 0) { scaleX = k; scaleY = k; transformOrigin = TransformOrigin(0f, 0f) }
-    }
-}

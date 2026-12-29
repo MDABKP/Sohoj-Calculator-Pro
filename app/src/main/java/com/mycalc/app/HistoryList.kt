@@ -34,6 +34,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.drawWithContent
@@ -160,15 +161,35 @@ fun HistoryList(
         }
     }
 
+    // বাম মেনুর মতো: খোলার পর নিচ থেকে ওপরে একটার পর একটা ফুটে ওঠে
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        withFrameNanos { }
+        val total = Cfg.ms(APPEAR_END)
+        appear.animateTo(total.toFloat(), tween(total, easing = LinearEasing))
+    }
+    fun row(index: Int) = Modifier.graphicsLayer {
+        val last = state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: index
+        val n = (last - index).coerceIn(0, 8)
+        val t = ((appear.value - Cfg.ms(100 + n * 34)) / Cfg.ms(300)).coerceIn(0f, 1f)
+        val v = 1f - (1f - t) * (1f - t)
+        alpha = v
+        translationX = -18.dp.toPx() * (1f - v)
+    }
+
     Column(wide.fillMaxWidth()) {
         Header(items, selected, onSelect, actions)
         DateChip(current, selected, onSelect)
         Spacer(Modifier.height(6.dp))
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state, contentPadding = PaddingValues(bottom = 14.dp)) {
+            var at = 0
             groups.forEach { group ->
+                val head = at
+                at += group.size + 1
                 item {
                     Row(
-                        Modifier.fillMaxWidth()
+                        row(head).fillMaxWidth()
                             .clickable(enabled = selected != null) { toggleGroup(group, selected, onSelect) }
                             .padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -179,13 +200,16 @@ fun HistoryList(
                 }
                 this.items(group.size) { i ->
                     val item = group[i]
-                    Entry(item, selected, onSelect, swiped == item, { swiped = it }, leaving.indexOf(item), leaving.size, actions)
+                    Box(row(head + 1 + i)) {
+                        Entry(item, selected, onSelect, swiped == item, { swiped = it }, leaving.indexOf(item), leaving.size, actions)
+                    }
                 }
             }
         }
     }
 }
 
+private const val APPEAR_END = 100 + 8 * 34 + 300
 private const val TRASH = "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"
 private const val BACK_CLOCK = "M12 8l0 4l2 2 M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"
 private const val CLOCK = "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0 M12 6v6l4 2"

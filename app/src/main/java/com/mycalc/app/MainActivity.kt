@@ -1,5 +1,7 @@
 package com.mycalc.app
 
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
@@ -341,6 +343,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** লেখার আসল অক্ষরের মাপ ধরে চিপের ঠিক মাঝে আঁকে, ফোনের ফন্ট যা-ই হোক */
+    @Composable
+    private fun ModeChip(text: String) {
+        val density = LocalDensity.current
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = with(density) { 10.sp.toPx() }
+            color = DIM.toArgb()
+        }
+        val ink = android.graphics.Rect()
+        paint.getTextBounds(text, 0, text.length, ink)
+        val width = with(density) { ink.width().toDp() } + 16.dp
+        androidx.compose.foundation.Canvas(
+            Modifier.padding(end = 8.dp).size(width, 17.dp)
+                .border(1.dp, DIM.copy(alpha = .45f), RoundedCornerShape(50))
+                .semantics { contentDescription = text }
+        ) {
+            drawIntoCanvas {
+                it.nativeCanvas.drawText(text, center.x - ink.exactCenterX(), center.y - ink.exactCenterY(), paint)
+            }
+        }
+    }
+
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun Display(shut: () -> Float, s: Engine.Screen, actions: HistActions, modifier: Modifier, motion: () -> Modifier, ghost: Engine.Screen?, ghostMotion: () -> Modifier, onPaste: (String) -> Unit) {
@@ -386,12 +410,7 @@ class MainActivity : ComponentActivity() {
                 Row(Modifier.height(36.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.offset(x = (-12).dp)) { MenuButton { menuOpen = true } }
                     Text(Lang.ui(s.mem), Modifier.weight(1f).offset(y = (-2).dp), color = DIM, fontSize = 22.sp, maxLines = 1)
-                    Text(
-                        Lang.ui(if (Cfg.shop) "দোকান মোড" else "সাধারণ মোড"), color = DIM, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1,
-                        modifier = Modifier.padding(end = 8.dp)
-                            .border(1.dp, DIM.copy(alpha = .45f), RoundedCornerShape(50))
-                            .padding(horizontal = 7.dp, vertical = 1.dp)
-                    )
+                    ModeChip(Lang.ui(if (Cfg.shop) "দোকান মোড" else "সাধারণ মোড"))
                 }
                 Spacer(Modifier.weight(1f))
             }

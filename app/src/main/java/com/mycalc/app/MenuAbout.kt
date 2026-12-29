@@ -164,10 +164,10 @@ fun Drawer(open: Boolean, version: String, onClose: () -> Unit, onPick: (String)
                 .padding(start = 9.dp, end = 9.dp, top = 1.dp, bottom = 9.dp)
         ) {
             Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(Modifier.size(38.dp).shadow(4.dp, RoundedCornerShape(11.dp)).clip(RoundedCornerShape(11.dp)))
+                AppIcon(Modifier.size(38.dp).shadow(8.dp, RoundedCornerShape(11.dp)).clip(RoundedCornerShape(11.dp)))
                 Spacer(Modifier.width(13.dp))
                 Column {
-                    Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 18.5.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
                     Text("সংস্করণ $version", Modifier.padding(top = 2.dp).offset(y = 1.dp), color = DIM_C, fontSize = 12.5.sp, lineHeight = 15.sp)
                 }
             }
@@ -230,7 +230,7 @@ private fun MenuRow(item: Item, onPick: (String) -> Unit, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(32.dp).shadow(3.dp, RoundedCornerShape(10.dp))
+            Modifier.size(32.dp).shadow(6.dp, RoundedCornerShape(10.dp))
                 .background(Brush.linearGradient(listOf(Color(item.from), Color(item.to))), RoundedCornerShape(10.dp)),
             Alignment.Center
         ) { LineIcon(item.path, Color.White, Modifier.size(20.dp)) }
@@ -295,9 +295,9 @@ fun AboutPage(version: String, onBack: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(6.dp))
-            AppIcon(Modifier.size(52.dp).shadow(6.dp, RoundedCornerShape(13.dp)).clip(RoundedCornerShape(13.dp)))
+            AppIcon(Modifier.size(52.dp).shadow(12.dp, RoundedCornerShape(13.dp)).clip(RoundedCornerShape(13.dp)))
             Spacer(Modifier.height(8.dp))
-            Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+            Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 18.5.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
             Pill("সংস্করণ $version", DIM_C, Modifier.padding(top = 6.dp), 13, 4, 14)
             UpdateSection(version)
             if (StartTime.text.isNotEmpty()) {

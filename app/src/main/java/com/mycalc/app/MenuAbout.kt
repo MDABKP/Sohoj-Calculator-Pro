@@ -123,6 +123,9 @@ fun Drawer(open: Boolean, version: String, onClose: () -> Unit, onPick: (String)
             panel.snapTo(0f)
             clock.snapTo(0f)
             shown = true
+            // মেনু আগে তৈরি হোক, তারপর নড়া শুরু
+            withFrameNanos { }
+            withFrameNanos { }
             launch { scrim.animateTo(1f, tween(Cfg.ms(260), easing = CSS_EASE)) }
             launch { clock.animateTo(total, tween(total.toInt(), easing = LinearEasing)) }
             panel.animateTo(1f, tween(Cfg.ms(420), easing = CubicBezierEasing(.2f, .85f, .25f, 1f)))
@@ -164,7 +167,7 @@ fun Drawer(open: Boolean, version: String, onClose: () -> Unit, onPick: (String)
                 AppIcon(Modifier.size(38.dp).shadow(4.dp, RoundedCornerShape(11.dp)).clip(RoundedCornerShape(11.dp)))
                 Spacer(Modifier.width(13.dp))
                 Column {
-                    Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
                     Text("সংস্করণ $version", Modifier.padding(top = 2.dp).offset(y = 1.dp), color = DIM_C, fontSize = 12.5.sp, lineHeight = 15.sp)
                 }
             }
@@ -294,7 +297,7 @@ fun AboutPage(version: String, onBack: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             AppIcon(Modifier.size(52.dp).shadow(6.dp, RoundedCornerShape(13.dp)).clip(RoundedCornerShape(13.dp)))
             Spacer(Modifier.height(8.dp))
-            Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
+            Text("Sohoj Calculator Pro", color = Theme.p.txt, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
             Pill("সংস্করণ $version", DIM_C, Modifier.padding(top = 6.dp), 13, 4, 14)
             UpdateSection(version)
             if (StartTime.text.isNotEmpty()) {

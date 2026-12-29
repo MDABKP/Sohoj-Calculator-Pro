@@ -242,10 +242,12 @@ class MainActivity : ComponentActivity() {
                 if (histOpen && !histClosing) 0.dp else maxHeight * 0.6f,
                 tween(350, easing = androidx.compose.animation.core.CubicBezierEasing(.25f, .1f, .25f, 1f)), label = "pad"
             )
+            val padFull = maxHeight * 0.6f
             Column(Modifier.widthIn(max = 480.dp).fillMaxSize()) {
                 Display(screen, actions, Modifier.weight(1f).then(Intro.display()), { Modifier.graphicsLayer { translationY = (1 - rise.value) * riseFrom.dp.toPx(); alpha = rise.value } }, ghost, { Modifier.graphicsLayer { translationY = -fly.value * 120.dp.toPx(); alpha = 1 - fly.value } }) { engine.paste(it); refresh() }
                 Box(Modifier.fillMaxWidth().height(padHeight).then(if (Intro.running) Modifier else Modifier.clipToBounds())) {
-                    if (padHeight > 1.dp) Pad(Modifier.fillMaxSize()) {
+                    // বোতামগুলোর মাপ একই থাকে, শুধু ঢাকা পড়ে — তাই প্রতি ফ্রেমে নতুন করে মাপতে হয় না
+                    Pad(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(padFull)) {
                         val old = screen
                         engine.press(it); refresh(); move(it)
                         if (it == "C") flyAway(old)
@@ -363,7 +365,10 @@ class MainActivity : ComponentActivity() {
                         show.animateTo(0f, tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(.42f, 0f, 1f, 1f)))
                         histOpen = false
                         histClosing = false
-                    } else show.animateTo(1f, tween(350, easing = androidx.compose.animation.core.CubicBezierEasing(0f, 0f, .58f, 1f)))
+                    } else {
+                        withFrameNanos { }
+                        show.animateTo(1f, tween(350, easing = androidx.compose.animation.core.CubicBezierEasing(0f, 0f, .58f, 1f)))
+                    }
                 }
                 SystemFont {
                     HistoryList(hist, selected, { selected = it }, actions, leaving, Modifier.weight(1f), Modifier.graphicsLayer {

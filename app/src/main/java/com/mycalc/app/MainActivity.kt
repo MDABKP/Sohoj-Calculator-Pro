@@ -246,8 +246,8 @@ class MainActivity : ComponentActivity() {
             )
             val padFull = maxHeight * 0.6f
             val closed = maxHeight - padFull
-            // খোলা অবস্থায় নিচের এক সারি বোতাম দেখা যায়
-            val peek = (padFull - 69.dp) / 6 + 12.dp
+            // খোলা অবস্থায় নিচে অল্প একটু কিপ্যাড দেখা যায়
+            val peek = 28.dp
             val opened = maxHeight - peek
             Box(Modifier.widthIn(max = 480.dp).fillMaxSize()) {
                 Pad(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(padFull)) {
@@ -261,7 +261,7 @@ class MainActivity : ComponentActivity() {
                         .pointerInput(Unit) { detectVerticalDragGestures { change, amount -> change.consume(); if (amount < -4f) toggleHist(false) } }
                         .clickable(remember { MutableInteractionSource() }, null) { toggleHist(false) }
                 )
-                Display(screen, actions, Modifier.zIndex(if (drop > 0f) 1f else -1f).height(closed + (opened - closed) * drop).then(Intro.display()), { Modifier.graphicsLayer { translationY = (1 - rise.value) * riseFrom.dp.toPx(); alpha = rise.value } }, ghost, { Modifier.graphicsLayer { translationY = -fly.value * 120.dp.toPx(); alpha = 1 - fly.value } }) { engine.paste(it); refresh() }
+                Display(drop.coerceIn(0f, 1f), screen, actions, Modifier.zIndex(if (drop > 0f) 1f else -1f).height(closed + (opened - closed) * drop).then(Intro.display()), { Modifier.graphicsLayer { translationY = (1 - rise.value) * riseFrom.dp.toPx(); alpha = rise.value } }, ghost, { Modifier.graphicsLayer { translationY = -fly.value * 120.dp.toPx(); alpha = 1 - fly.value } }) { engine.paste(it); refresh() }
             }
             if (removed.isNotEmpty()) UndoBar(Modifier.align(Alignment.BottomCenter))
             SystemFont { Drawer(menuOpen, version, onClose = { menuOpen = false }, onPick = { pick(it) }) }
@@ -332,7 +332,7 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
-    private fun Display(s: Engine.Screen, actions: HistActions, modifier: Modifier, motion: () -> Modifier, ghost: Engine.Screen?, ghostMotion: () -> Modifier, onPaste: (String) -> Unit) {
+    private fun Display(shut: Float, s: Engine.Screen, actions: HistActions, modifier: Modifier, motion: () -> Modifier, ghost: Engine.Screen?, ghostMotion: () -> Modifier, onPaste: (String) -> Unit) {
         var menu by remember { mutableStateOf(false) }
         val clip = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val swipe = with(LocalDensity.current) { 28.dp.toPx() }
@@ -399,15 +399,18 @@ class MainActivity : ComponentActivity() {
                 Spacer(Modifier.weight(1f))
             }
             Box {
-                val subBox = Modifier.height(48.dp).padding(bottom = 8.dp)
-                Line(s.sub, 30f, 30f, DIM, FontWeight.Normal, subBox, fade = 30.dp)
-                if (ghost != null && ghost.sub.isNotEmpty()) Line(ghost.sub, 30f, 30f, DIM, FontWeight.Normal, ghostMotion().then(subBox), fade = 30.dp)
+                // শাটার যত নামে, লেখা তত ধীরে ধীরে ছোট হয় (হঠাৎ লাফ দেয় না)
+                val subSize = 30f - 8f * shut
+                val mainSize = 76f - 32f * shut
+                val subBox = Modifier.height((48f - 12f * shut).dp).padding(bottom = 8.dp)
+                Line(s.sub, subSize, subSize, DIM, FontWeight.Normal, subBox, fade = 30.dp)
+                if (ghost != null && ghost.sub.isNotEmpty()) Line(ghost.sub, subSize, subSize, DIM, FontWeight.Normal, ghostMotion().then(subBox), fade = 30.dp)
             }
             // হিসাব আর ফলের মাঝের দাগ
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x8C808080)))
             Box {
                 Line(
-                    s.main, if (histOpen) 56f else 76f, 36f, Theme.p.txt, FontWeight.Medium,
+                    s.main, mainSize, 36f, Theme.p.txt, FontWeight.Medium,
                     motion().padding(top = 6.dp).combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -416,7 +419,7 @@ class MainActivity : ComponentActivity() {
                     ), fade = 44.dp, lineFactor = 1.15f
                 )
                 if (ghost != null) Line(
-                    ghost.main, if (histOpen) 56f else 76f, 36f, Theme.p.txt, FontWeight.Medium,
+                    ghost.main, mainSize, 36f, Theme.p.txt, FontWeight.Medium,
                     ghostMotion().padding(top = 6.dp), fade = 44.dp, lineFactor = 1.15f
                 )
                 DropdownMenu(menu, { menu = false }, Modifier.background(Theme.p.key)) {

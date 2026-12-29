@@ -437,11 +437,11 @@ private fun Entry(
             Column(Modifier.weight(1f).alignByBaseline().padding(start = 10.dp), horizontalAlignment = Alignment.End) {
                     Text(
                         fmtExpr(item.e), Modifier.fillMaxWidth(),
-                        color = HTXT, fontSize = 16.sp, lineHeight = 19.sp,
-                        fontWeight = FontWeight.Medium, textAlign = TextAlign.End
+                        color = HTXT, fontSize = 14.5.sp, lineHeight = 18.sp,
+                        fontWeight = FontWeight.Normal, textAlign = TextAlign.End
                     )
-                if (item.x.isNotEmpty()) Text("= " + item.x, color = HTXT, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
-                Text("= " + fmtVal(item.value) + if (item.u.isEmpty()) "" else " " + item.u, color = HTXT, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+                if (item.x.isNotEmpty()) Text("= " + item.x, color = HTXT, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+                Text("= " + fmtVal(item.value) + if (item.u.isEmpty()) "" else " " + item.u, color = HTXT, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
                 if (item.n.isNotEmpty()) {
                     Text("নোট: " + fmtExpr(item.n) + " = " + fmtVal(item.value), color = DIMC, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, modifier = Modifier.padding(top = 2.dp))
                 }

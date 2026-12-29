@@ -170,8 +170,8 @@ class MainActivity : ComponentActivity() {
             // ফোনের ফন্ট সাইজ যাই হোক, নকশা একই থাকবে
             val d = LocalDensity.current
             // ফোনের উপর-নিচের বার থিমের রঙে
+            val t = Theme.p // এখানে পড়লে থিম বদলালেই আবার চলে
             SideEffect {
-                val t = Theme.p
                 window.statusBarColor = t.bg.toArgb()
                 window.navigationBarColor = t.bg.toArgb()
                 WindowCompat.getInsetsController(window, window.decorView).apply {

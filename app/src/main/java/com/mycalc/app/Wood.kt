@@ -52,6 +52,7 @@ fun woodEnglish(s: String): String = listOf(
 
 @Composable
 fun WoodPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
+    val tapCtx = androidx.compose.ui.platform.LocalContext.current
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tools", Context.MODE_PRIVATE) }
     var tab by remember { mutableStateOf(prefs.getInt("wdtab", 0)) }
@@ -111,7 +112,7 @@ fun WoodPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
                 val color = if (tab == k) Color.White else Theme.p.txt
                 Column(
                     Modifier.weight(1f).heightIn(min = 54.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == k) Theme.acc else Theme.p.key)
-                        .clickable { tab = k; armed = false; prefs.edit().putInt("wdtab", k).apply() }.padding(4.dp),
+                        .clickable { Feedback.tap(tapCtx); tab = k; armed = false; prefs.edit().putInt("wdtab", k).apply() }.padding(4.dp),
                     Arrangement.Center, Alignment.CenterHorizontally
                 ) {
                     Text(name, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)

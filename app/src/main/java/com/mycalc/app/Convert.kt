@@ -84,7 +84,8 @@ private fun Input(v: String, modifier: Modifier, unit: String? = null, onUnit: (
 
 @Composable
 private fun Pill(label: String, on: Boolean, modifier: Modifier = Modifier, size: Int = 14, pad: Int = 11, onClick: () -> Unit) {
-    Box(modifier.clip(RoundedCornerShape(12.dp)).background(if (on) Theme.acc else Theme.p.key).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = pad.dp), Alignment.Center) {
+    val tapCtx = androidx.compose.ui.platform.LocalContext.current
+    Box(modifier.clip(RoundedCornerShape(12.dp)).background(if (on) Theme.acc else Theme.p.key).clickable { Feedback.tap(tapCtx); onClick() }.padding(horizontal = 10.dp, vertical = pad.dp), Alignment.Center) {
         Text(label, color = if (on) Color.White else Theme.p.txt, fontSize = size.sp, textAlign = TextAlign.Center, maxLines = 1)
     }
 }
@@ -106,6 +107,7 @@ private fun CopyShare(text: String) {
 /** ওজন, দৈর্ঘ্য, তরল, ডেটা ও সময়: একই পাতা, আলাদা ইউনিট */
 @Composable
 fun ConvertPage(kind: String, onBack: () -> Unit) {
+    val tapCtx = androidx.compose.ui.platform.LocalContext.current
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tools", Context.MODE_PRIVATE) }
     var common by remember { mutableStateOf(prefs.getBoolean("wtcommon", true)) }
@@ -171,7 +173,7 @@ fun ConvertPage(kind: String, onBack: () -> Unit) {
             val scope = rememberCoroutineScope()
             Box(Modifier.size(40.dp).graphicsLayer { scaleX = bounce.value; scaleY = bounce.value }.clip(CircleShape).background(Theme.p.key).border(3.dp, Theme.p.bg, CircleShape).clickable {
                 val a = unit[0]; val b = unit[1]
-                pick(0, b); pick(1, a); src = 1 - src
+                Feedback.tap(tapCtx); pick(0, b); pick(1, a); src = 1 - src
                 // বলটা একটু বড় হয়ে লাফিয়ে আগের মাপে ফেরে
                 scope.launch {
                     bounce.animateTo(1.25f, androidx.compose.animation.core.tween(90))

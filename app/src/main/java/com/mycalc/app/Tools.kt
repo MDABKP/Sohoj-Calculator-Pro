@@ -275,6 +275,7 @@ private fun Line(label: String, value: String) {
 
 @Composable
 fun PercentPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
+    val tapCtx = androidx.compose.ui.platform.LocalContext.current
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tools", Context.MODE_PRIVATE) }
     var tab by remember { mutableStateOf(prefs.getInt("tab", 0)) }
@@ -287,7 +288,7 @@ fun PercentPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
             listOf("শতকরা\nকত", "বাড়া-কমার\nহার", "মূল\nসংখ্যা").forEachIndexed { i, name ->
                 Box(
                     Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == i) Theme.acc else Theme.p.key)
-                        .clickable { tab = i; prefs.edit().putInt("tab", i).apply() }.padding(4.dp),
+                        .clickable { Feedback.tap(tapCtx); tab = i; prefs.edit().putInt("tab", i).apply() }.padding(4.dp),
                     Alignment.Center
                 ) { Text(name, color = if (tab == i) Color.White else Theme.p.txt, fontSize = 13.5.sp, textAlign = TextAlign.Center) }
             }
@@ -377,9 +378,10 @@ internal fun PageLanguage(prefs: android.content.SharedPreferences, key: String)
 /** হেডারের ডানের ভাষা সুইচ (.cllang) */
 @Composable
 internal fun LangPill(prefs: android.content.SharedPreferences, key: String) {
+    val tapCtx = androidx.compose.ui.platform.LocalContext.current
     Row(
         Modifier.height(24.dp).clip(RoundedCornerShape(8.dp)).background(Theme.p.key)
-            .clickable { val v = !Lang.en; Lang.pageEn = v; prefs.edit().putBoolean(key, v).apply() }.padding(horizontal = 7.dp),
+            .clickable { Feedback.tap(tapCtx); val v = !Lang.en; Lang.pageEn = v; prefs.edit().putBoolean(key, v).apply() }.padding(horizontal = 7.dp),
         Arrangement.spacedBy(3.dp), Alignment.CenterVertically
     ) {
         LineIcon("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18", Theme.p.txt, Modifier.size(11.dp))

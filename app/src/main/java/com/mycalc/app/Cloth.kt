@@ -231,6 +231,7 @@ internal fun Act(label: String, modifier: Modifier, onClick: () -> Unit) {
 
 @Composable
 fun ClothPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
+    val tapCtx = androidx.compose.ui.platform.LocalContext.current
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tools", Context.MODE_PRIVATE) }
     var tab by remember { mutableStateOf(prefs.getInt("cltab", 2)) }
@@ -255,7 +256,7 @@ fun ClothPage(onBack: () -> Unit, onSave: (HistItem) -> Unit) {
                 Box(
                     Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
                         .background(if (tab == k) Theme.acc else Theme.p.key)
-                        .clickable { tab = k; armed = false; prefs.edit().putInt("cltab", k).apply() }.padding(4.dp),
+                        .clickable { Feedback.tap(tapCtx); tab = k; armed = false; prefs.edit().putInt("cltab", k).apply() }.padding(4.dp),
                     Alignment.Center
                 ) { Text(name, color = if (tab == k) Color.White else Theme.p.txt, fontSize = 13.5.sp, textAlign = TextAlign.Center) }
             }

@@ -125,7 +125,7 @@ private val EN = mapOf(
     "শুক্রবার" to "Friday",
     "শনিবার" to "Saturday",
     "দোকান মোড" to "Shop mode",
-    "দোকান" to "Shop", "সাধারণ" to "Normal",
+    "দোকান" to "Shop", "সাধারণ" to "Standard",
     "এটি সাধারণ মোডের হিসাব" to "This is a Normal mode calculation", "এটি দোকান মোডের হিসাব" to "This is a Shop mode calculation",
     "স্টার্টআপ অ্যানিমেশন" to "Startup animation", "বন্ধ" to "Off", "লোগো" to "Logo", "কি বসা" to "Keys landing",
     "ফুল ফোটা" to "Bloom", "রূপান্তর" to "Morph", "স্টার্টআপ · মেনু · ফলাফল" to "Startup · Menu · Result",

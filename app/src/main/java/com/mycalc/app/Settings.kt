@@ -144,7 +144,7 @@ fun SettingsScreen(open: Boolean, onBack: () -> Unit) {
                                 Box(
                                     Modifier.size(34.dp).clip(CircleShape).background(Color(c))
                                         .border(2.dp, if (on) Theme.p.txt else Color.Transparent, CircleShape)
-                                        .clickable { Cfg.setAccent(Theme.p.id, c) }
+                                        .clickable { Cfg.setAccent(Theme.p.id, c); Feedback.tap(context) }
                                 )
                             }
                         }
@@ -297,11 +297,15 @@ private fun SettingRow(
 @Composable
 private fun SwitchRow(
     title: String, note: String, from: Long, to: Long, icon: String, on: Boolean, mark: String = "", change: (Boolean) -> Unit
-) = SettingRow(title, note, from, to, icon, mark, onClick = { change(!on) }) {
+) {
+    val tapCtx = LocalContext.current
+    // "সাউন্ড" সুইচ নিজেই বাজে, তাই সেখানে বাড়তি শব্দ নয়
+    SettingRow(title, note, from, to, icon, mark, onClick = { change(!on); if (title != "সাউন্ড") Feedback.tap(tapCtx) }) {
     val x by animateDpAsState(if (on) 23.dp else 3.dp, tween(180), label = "switch")
     Box(Modifier.size(48.dp, 28.dp).background(if (on) Theme.acc else lerp(card, Theme.p.txt, .2f), CircleShape)) {
         Box(Modifier.offset(x = x, y = 3.dp).size(22.dp).shadow(2.dp, CircleShape).background(Color.White, CircleShape))
     }
+}
 }
 
 @Composable
@@ -367,11 +371,12 @@ private fun Section(text: String) =
 
 @Composable
 private fun Option(label: String, note: String, on: Boolean, play: (() -> Unit)? = null, onClick: () -> Unit) {
+    val tapCtx = LocalContext.current
     val shape = RoundedCornerShape(12.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape).background(Theme.p.bg)
             .border(1.dp, if (on) Theme.acc else Color.Transparent, shape)
-            .clickable(onClick = onClick).heightIn(min = 40.dp).padding(start = 14.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
+            .clickable { onClick(); if (play == null) Feedback.tap(tapCtx) }.heightIn(min = 40.dp).padding(start = 14.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -403,6 +408,7 @@ private fun swatch(t: Palette): Brush {
 
 @Composable
 private fun ThemeGrid() {
+    val tapCtx = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(14.dp)) {
         Text("থিম", color = Theme.p.txt, fontSize = 16.sp)
         THEMES.chunked(5).forEach { row ->
@@ -410,7 +416,7 @@ private fun ThemeGrid() {
                 row.forEach { t ->
                     val on = Theme.p.id == t.id
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { Theme.choose(t.id) },
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { Theme.choose(t.id); Feedback.tap(tapCtx) },
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(

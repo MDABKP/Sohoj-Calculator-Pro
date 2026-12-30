@@ -1,5 +1,8 @@
 package com.mycalc.app
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.foundation.border
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
@@ -445,17 +448,7 @@ private fun Entry(
                 Text(clock(item.t), color = HTXT, fontSize = 13.sp)
                 if (item.u.isEmpty() && item.x.isEmpty() && !item.e.endsWith("CFT")) {  // টুল থেকে সেভ করা হিসাবে মোড ট্যাগ নেই
                 // দুই মোডেই একই রং; লেখা বর্ডারের ঠিক মাঝে
-                Box(
-                    Modifier.padding(top = 3.dp).heightIn(min = 16.dp)
-                        .border(1.dp, Theme.p.dim.copy(alpha = .5f), RoundedCornerShape(50))
-                        .padding(horizontal = 7.dp, vertical = 1.dp),
-                    Alignment.Center
-                ) {
-                    Text(
-                        if (HistMode.isShop(item.t)) "দোকান" else "সাধারণ", color = Theme.p.dim, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1,
-                        style = LocalTextStyle.current.copy(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
-                    )
-                }
+                InkChip(Lang.ui(if (HistMode.isShop(item.t)) "দোকান" else "সাধারণ"), Theme.p.dim, Modifier.padding(top = 3.dp))
                 }
             }
             Column(Modifier.weight(1f).alignByBaseline().padding(start = 10.dp), horizontalAlignment = Alignment.End) {
@@ -482,5 +475,27 @@ private fun Entry(
                 })
             }
         }
+    }
+}
+
+/** লেখার আসল অক্ষরের মাপ ধরে চিপের ঠিক মাঝে আঁকে, ফোনের ফন্ট যা-ই হোক */
+@Composable
+internal fun InkChip(text: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    paint.textSize = with(density) { 10.sp.toPx() }
+    paint.color = android.graphics.Color.argb(
+        (color.alpha * 255).toInt(), (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt()
+    )
+    val ink = android.graphics.Rect()
+    paint.getTextBounds(text, 0, text.length, ink)
+    val width = with(density) { ink.width().toDp() } + 12.dp
+    val height = with(density) { ink.height().toDp() } + 8.dp
+    androidx.compose.foundation.Canvas(
+        modifier.size(width, height)
+            .border(1.dp, color.copy(alpha = .45f), RoundedCornerShape(50))
+            .semantics { contentDescription = text }
+    ) {
+        drawContext.canvas.nativeCanvas.drawText(text, center.x - ink.exactCenterX(), center.y - ink.exactCenterY(), paint)
     }
 }

@@ -18,7 +18,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.graphics.graphicsLayer
 import java.math.BigDecimal
+import kotlinx.coroutines.launch
 import java.math.MathContext
 
 private fun tr(bn: String, en: String) = if (Lang.en) en else bn
@@ -165,10 +167,17 @@ fun ConvertPage(kind: String, onBack: () -> Unit) {
                 }
             }
             // দুই ঘরের মাঝের গোল অদলবদল বোতাম
-            Box(Modifier.size(40.dp).clip(CircleShape).background(Theme.p.key).border(3.dp, Theme.p.bg, CircleShape).clickable {
+            val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
+            val scope = rememberCoroutineScope()
+            Box(Modifier.size(40.dp).graphicsLayer { scaleX = bounce.value; scaleY = bounce.value }.clip(CircleShape).background(Theme.p.key).border(3.dp, Theme.p.bg, CircleShape).clickable {
                 val a = unit[0]; val b = unit[1]
                 pick(0, b); pick(1, a); src = 1 - src
-            }, Alignment.Center) { LineIcon("M8 4v16M8 4L4 8M8 4l4 4M16 20V4M16 20l-4-4M16 20l4-4", Theme.p.txt, Modifier.size(22.dp)) }
+                // বলটা একটু বড় হয়ে লাফিয়ে আগের মাপে ফেরে
+                scope.launch {
+                    bounce.animateTo(1.25f, androidx.compose.animation.core.tween(90))
+                    bounce.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .35f, stiffness = 500f))
+                }
+            }, Alignment.Center) { LineIcon("M8 4v16M8 4L4 8M8 4l4 4M16 20V4M16 20l-4-4M16 20l4-4", Theme.acc, Modifier.size(22.dp)) }
         }
     }
     ToolPage(title, onBack, pinned = { if (kind == "wt") fields() }, trailing = { LangPill(prefs, "sl_$kind") }) {

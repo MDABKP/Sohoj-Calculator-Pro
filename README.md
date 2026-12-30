@@ -1,5 +1,33 @@
-# Sohoj Calculator Pro
+# Sohoj Calculator Pro (সহজ ক্যালকুলেটর প্রো)
 
-Android calculator app (Kotlin, Jetpack Compose).
+বাংলায় সহজে ব্যবহার করার মতো অ্যান্ড্রয়েড ক্যালকুলেটর। সাথে আছে দোকানের হিসাব, কাপড় ও কাঠের হিসাব আর নানা রকম রূপান্তর।
 
-Download the latest APK from the [Releases](https://github.com/MDABKP/Sohoj-Calculator-Pro/releases/latest) page.
+## 📲 ডাউনলোড
+
+**[সর্বশেষ APK নামান](https://github.com/MDABKP/Sohoj-Calculator-Pro/releases/latest)**
+
+নামের শেষে `release` লেখা APK-টা নামান। অ্যান্ড্রয়েড ৫.১ বা তার ওপরে চলবে।
+
+## স্ক্রিনশট
+
+| সাধারণ মোড | দোকান মোড | মেনু |
+|:---:|:---:|:---:|
+| <img src="screenshots/1-calculator.jpg" width="240" alt="সাধারণ মোড"> | <img src="screenshots/2-shop-dark.jpg" width="240" alt="দোকান মোড"> | <img src="screenshots/3-menu.jpg" width="240" alt="মেনু"> |
+
+| আগের হিসাব | কাপড়ের হিসাব |
+|:---:|:---:|
+| <img src="screenshots/4-history.jpg" width="240" alt="আগের হিসাব"> | <img src="screenshots/5-cloth.jpg" width="240" alt="কাপড়ের হিসাব"> |
+
+## ✨ ফিচার
+
+- **দুই রকম মোড:** `12 − 10% × 7` সাধারণ মোডে হয় `11.3`, দোকান মোডে `75.6`
+- মেমোরি বোতাম (mc, m+, m−, mr) ও আগের হিসাব
+- কাপড়ের হিসাব (গজ-গিরা ↔ ইঞ্চি, দামসহ)
+- বয়স, শতকরা ও কাঠের CFT হিসাব
+- তাপমাত্রা, ওজন, দৈর্ঘ্য, তরল, ডেটা ও সময় রূপান্তর
+- বাংলা ও ইংরেজি ভাষা, একাধিক থিম
+
+## ⚙️ ইনস্টল
+
+1. APK ফাইলটা নামিয়ে চাপ দিন।
+2. "অজানা উৎস" থেকে ইনস্টলের অনুমতি চাইলে দিন।

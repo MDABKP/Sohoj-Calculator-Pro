@@ -428,11 +428,11 @@ class MainActivity : ComponentActivity() {
                         indication = null,
                         onClick = {},
                         onLongClick = { menu = true }
-                    ), fade = 44.dp, lineFactor = 1.15f, to = mainSize, result = s.sub.endsWith(" =")
+                    ), fade = 44.dp, lineFactor = 1.15f, to = mainSize, result = s.sub.endsWith(" =") || !s.sub.endsWith(s.main.removePrefix("−"))
                 )
                 if (ghost != null) Line(
                     if (ghost.more) ghost.main + "…" else ghost.main, 76f, 36f, Theme.p.txt, FontWeight.Medium,
-                    ghostMotion().padding(top = 6.dp), fade = 44.dp, lineFactor = 1.15f, to = mainSize, result = ghost.sub.endsWith(" =")
+                    ghostMotion().padding(top = 6.dp), fade = 44.dp, lineFactor = 1.15f, to = mainSize, result = ghost.sub.endsWith(" =") || !ghost.sub.endsWith(ghost.main.removePrefix("−"))
                 )
                 DropdownMenu(menu, { menu = false }, Modifier.background(Theme.p.key)) {
                     DropdownMenuItem(text = { Text("কপি", color = Theme.p.txt) }, onClick = {

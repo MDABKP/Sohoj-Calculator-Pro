@@ -1,5 +1,7 @@
 package com.mycalc.app
 
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.layout
@@ -428,11 +430,11 @@ class MainActivity : ComponentActivity() {
                         indication = null,
                         onClick = {},
                         onLongClick = { menu = true }
-                    ), fade = 44.dp, lineFactor = 1.15f, to = mainSize
+                    ), fade = 44.dp, lineFactor = 1.15f, to = mainSize, result = s.sub.endsWith(" =")
                 )
                 if (ghost != null) Line(
                     ghost.main, 76f, 36f, Theme.p.txt, FontWeight.Medium,
-                    ghostMotion().padding(top = 6.dp), fade = 44.dp, lineFactor = 1.15f, to = mainSize
+                    ghostMotion().padding(top = 6.dp), fade = 44.dp, lineFactor = 1.15f, to = mainSize, result = ghost.sub.endsWith(" =")
                 )
                 DropdownMenu(menu, { menu = false }, Modifier.background(Theme.p.key)) {
                     DropdownMenuItem(text = { Text("কপি", color = Theme.p.txt) }, onClick = {
@@ -489,7 +491,7 @@ class MainActivity : ComponentActivity() {
 
     /** এক লাইনের লেখা, ডানে সাঁটা: না আঁটলে ছোট হয়, তারপরও না আঁটলে সরানো যায় */
     @Composable
-    private fun Line(text: String, max: Float, min: Float, color: Color, weight: FontWeight, modifier: Modifier, fade: Dp, lineFactor: Float? = null, to: (() -> Float)? = null) {
+    private fun Line(text: String, max: Float, min: Float, color: Color, weight: FontWeight, modifier: Modifier, fade: Dp, lineFactor: Float? = null, to: (() -> Float)? = null, result: Boolean = false) {
         BoxWithConstraints(modifier.fillMaxWidth(), Alignment.CenterEnd) {
             val text = Lang.ui(text)
             val measurer = rememberTextMeasurer()
@@ -505,7 +507,19 @@ class MainActivity : ComponentActivity() {
             // লেখার আকার ছোট হলে লাইনের উচ্চতাও কমে (পুরোনো অ্যাপের মতো)
             val height = if (lineFactor == null) Modifier.fillMaxHeight() else Modifier.height((size * lineFactor).dp)
             val scroll = rememberScrollState()
-            LaunchedEffect(text, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+            // "=" এর পরের দশমিক ফল শুরু থেকে দেখায়, শুধু পূর্ণ অংশ পুরো ধরলে (শুধু দেখানো, হিসাব অপরিবর্তিত)
+            val dots = measurer.measure("…", style(size))
+            val fromStart = result && '.' in text && text.none { it == 'e' || it == 'E' } &&
+                measurer.measure(text.substringBefore('.') + ".", style(size), softWrap = false).size.width < width - dots.size.width
+            LaunchedEffect(text, scroll.maxValue, fromStart) { scroll.scrollTo(if (fromStart) 0 else scroll.maxValue) }
+            // ডানে আরও অঙ্ক বাকি থাকলে "…"
+            val more = Modifier.drawWithContent {
+                if (fromStart && scroll.value < scroll.maxValue - 1) {
+                    val x = this.size.width - dots.size.width
+                    clipRect(right = x) { this@drawWithContent.drawContent() }
+                    drawText(dots, topLeft = Offset(x, (this.size.height - dots.size.height) / 2))
+                } else drawContent()
+            }
             val fit = size
             // প্যানেল নামার সময় লেখা নতুন করে না সাজিয়ে ছবির মতো ছোট হয়, তাই কাঁপে না
             val shrink = Modifier.layout { m, c ->
@@ -519,7 +533,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            Box(shrink.then(height).fillMaxWidth().edgeFade(scroll, fade).horizontalScroll(scroll), Alignment.CenterStart) {
+            Box(shrink.then(height).fillMaxWidth().then(more).edgeFade(scroll, fade).horizontalScroll(scroll), Alignment.CenterStart) {
                 Box(Modifier.widthIn(min = fullWidth), Alignment.CenterEnd) {
                     Text(text, style = shown, maxLines = 1, softWrap = false)
                 }

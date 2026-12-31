@@ -1,5 +1,8 @@
 package com.mycalc.app
 
+import androidx.compose.ui.graphics.drawscope.rotate
+import kotlin.math.roundToInt
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.foundation.layout.widthIn
@@ -396,7 +399,7 @@ class MainActivity : ComponentActivity() {
             Recompose {
             val k = shut()
             val subSize = 30f - 8f * k
-            val mainSize = 76f - 32f * k
+            val mainSize = { 76f - 32f * shut() }
             Box {
                 val subBox = Modifier.height((48f - 12f * k).dp).padding(bottom = 8.dp)
                 Line(s.sub, subSize, subSize, DIM, FontWeight.Normal, subBox, fade = 30.dp, lineFactor = 1.25f)
@@ -406,17 +409,17 @@ class MainActivity : ComponentActivity() {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x8C808080)))
             Box {
                 Line(
-                    s.main, mainSize, 36f, Theme.p.txt, FontWeight.Medium,
+                    s.main, 76f, 36f, Theme.p.txt, FontWeight.Medium,
                     motion().padding(top = 6.dp).combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
                         onLongClick = { menu = true }
-                    ), fade = 44.dp, lineFactor = 1.15f
+                    ), fade = 44.dp, lineFactor = 1.15f, to = mainSize
                 )
                 if (ghost != null) Line(
-                    ghost.main, mainSize, 36f, Theme.p.txt, FontWeight.Medium,
-                    ghostMotion().padding(top = 6.dp), fade = 44.dp, lineFactor = 1.15f
+                    ghost.main, 76f, 36f, Theme.p.txt, FontWeight.Medium,
+                    ghostMotion().padding(top = 6.dp), fade = 44.dp, lineFactor = 1.15f, to = mainSize
                 )
                 DropdownMenu(menu, { menu = false }, Modifier.background(Theme.p.key)) {
                     DropdownMenuItem(text = { Text("কপি", color = Theme.p.txt) }, onClick = {
@@ -437,10 +440,10 @@ class MainActivity : ComponentActivity() {
             }
             }
             // নোটের নিজের সারি; নোট না থাকলেও জায়গাটা থাকে, তাই লেখা লাফায় না
-            Box(Modifier.fillMaxWidth().height(22.dp), Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(top = 5.dp).height(22.dp), Alignment.Center) {
                 if (s.note.isNotEmpty() && !histOpen) Line(s.note, 13f, 11f, DIM, FontWeight.Normal, Modifier.padding(horizontal = 4.dp), fade = 12.dp)
             }
-            Handle(histOpen) { toggleHist(!histOpen || histClosing) }
+            Handle(histOpen, shut) { toggleHist(!histOpen || histClosing) }
         }
     }
 
@@ -450,8 +453,8 @@ class MainActivity : ComponentActivity() {
 
     /** ফলের নিচের তীর চিহ্ন: চাপলে আগের হিসাব খোলে বা বন্ধ হয় */
     @Composable
-    private fun Handle(open: Boolean, onClick: () -> Unit) {
-        val path = remember(open) { PathParser().parsePathString(if (open) "M6 15l6-6 6 6" else "M6 9l6 6 6-6").toPath() }
+    private fun Handle(open: Boolean, shut: () -> Float, onClick: () -> Unit) {
+        val path = remember { PathParser().parsePathString("M6 9l6 6 6-6").toPath() }
         val color = DIM
         val label = Lang.ui(if (open) "বন্ধ করুন" else "আগের হিসাব")
         Box(
@@ -462,7 +465,7 @@ class MainActivity : ComponentActivity() {
         ) {
             Canvas(Modifier.offset(y = 4.dp).size(26.dp)) {
                 scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
-                    drawPath(path, color, style = Stroke(2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    rotate(180f * shut(), pivot = Offset(12f, 12f)) { drawPath(path, color, style = Stroke(2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
                 }
             }
         }
@@ -470,7 +473,7 @@ class MainActivity : ComponentActivity() {
 
     /** এক লাইনের লেখা, ডানে সাঁটা: না আঁটলে ছোট হয়, তারপরও না আঁটলে সরানো যায় */
     @Composable
-    private fun Line(text: String, max: Float, min: Float, color: Color, weight: FontWeight, modifier: Modifier, fade: Dp, lineFactor: Float? = null) {
+    private fun Line(text: String, max: Float, min: Float, color: Color, weight: FontWeight, modifier: Modifier, fade: Dp, lineFactor: Float? = null, to: (() -> Float)? = null) {
         BoxWithConstraints(modifier.fillMaxWidth(), Alignment.CenterEnd) {
             val text = Lang.ui(text)
             val measurer = rememberTextMeasurer()
@@ -487,7 +490,20 @@ class MainActivity : ComponentActivity() {
             val height = if (lineFactor == null) Modifier.fillMaxHeight() else Modifier.height((size * lineFactor).dp)
             val scroll = rememberScrollState()
             LaunchedEffect(text, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
-            Box(height.fillMaxWidth().edgeFade(scroll, fade).horizontalScroll(scroll), Alignment.CenterStart) {
+            val fit = size
+            // প্যানেল নামার সময় লেখা নতুন করে না সাজিয়ে ছবির মতো ছোট হয়, তাই কাঁপে না
+            val shrink = Modifier.layout { m, c ->
+                val placed = m.measure(c)
+                val f = if (to == null) 1f else minOf(1f, to() / fit)
+                layout(placed.width, (placed.height * f).roundToInt()) {
+                    placed.placeWithLayer(0, 0) {
+                        scaleX = f
+                        scaleY = f
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)
+                    }
+                }
+            }
+            Box(shrink.then(height).fillMaxWidth().edgeFade(scroll, fade).horizontalScroll(scroll), Alignment.CenterStart) {
                 Box(Modifier.widthIn(min = fullWidth), Alignment.CenterEnd) {
                     Text(text, style = shown, maxLines = 1, softWrap = false)
                 }

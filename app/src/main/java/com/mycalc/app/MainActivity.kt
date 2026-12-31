@@ -436,11 +436,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
             }
-            Handle(histOpen) { toggleHist(!histOpen || histClosing) }
-            // নোট নিচের ফাঁকা জায়গায় বসে, তাই বাকি লেখা সরে না
-            Box(Modifier.fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
-                if (s.note.isNotEmpty() && !histOpen) Line(s.note, 13f, 11f, DIM, FontWeight.Normal, Modifier.offset(y = (-4).dp).padding(horizontal = 4.dp), fade = 12.dp)
+            // নোট তীরের ওপরের ফাঁকা অংশে বসে, তাই তীর বা বাকি লেখা সরে না
+            Box(Modifier.zIndex(1f).fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
+                if (s.note.isNotEmpty() && !histOpen) Line(s.note, 13f, 11f, DIM, FontWeight.Normal, Modifier.offset(y = (-2).dp).padding(horizontal = 4.dp), fade = 12.dp)
             }
+            Handle(histOpen) { toggleHist(!histOpen || histClosing) }
         }
     }
 

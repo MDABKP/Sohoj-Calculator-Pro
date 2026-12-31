@@ -497,7 +497,9 @@ class MainActivity : ComponentActivity() {
             val fullWidth = maxWidth
             fun style(size: Float) = TextStyle(color = color, fontSize = size.sp, fontWeight = weight, textMotion = TextMotion.Animated)
             var size = max
-            while (size > min && measurer.measure(text, style(size), softWrap = false).size.width > width) size -= 1f
+            // e-যুক্ত খুব বড় ফলে শেষের ঘাত (e15) লুকালে মান ভুল পড়া হবে, তাই আরও ছোট করে পুরোটা ধরানো
+            val floor = if (result && 'e' in text) 22f else min
+            while (size > floor && measurer.measure(text, style(size), softWrap = false).size.width > width) size -= 1f
             val shown = if (lineFactor == null) style(size) else style(size).copy(
                 lineHeight = (size * lineFactor).sp,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
@@ -506,7 +508,7 @@ class MainActivity : ComponentActivity() {
             val height = if (lineFactor == null) Modifier.fillMaxHeight() else Modifier.height((size * lineFactor).dp)
             val scroll = rememberScrollState()
             // "=" এর পরের ফল শুরু থেকে দেখায়, বাকিটা ডানে ঝাপসার মধ্যে থাকে
-            val fromStart = result && text.none { it == 'e' || it == 'E' }
+            val fromStart = result
             LaunchedEffect(text, scroll.maxValue, fromStart) { scroll.scrollTo(if (fromStart) 0 else scroll.maxValue) }
             val fit = size
             // প্যানেল নামার সময় লেখা নতুন করে না সাজিয়ে ছবির মতো ছোট হয়, তাই কাঁপে না

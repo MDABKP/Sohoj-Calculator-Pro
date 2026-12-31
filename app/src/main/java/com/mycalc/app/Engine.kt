@@ -560,7 +560,9 @@ class Engine {
         hqv = histTok(it)
         done = true
         isErr = false
-        pnote = ""
+        // সেভ করা নোটও ফিরে আসে; ১৬০ অক্ষরে কাটা পড়া নোট আনা হয় না
+        pnote = if (it.n.length < 160) it.n else ""
+        pnoteRes = expr
     }
 
     fun press(k: String) {

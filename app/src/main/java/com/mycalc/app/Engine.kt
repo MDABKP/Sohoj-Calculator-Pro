@@ -469,7 +469,7 @@ class Engine {
     }
 
     /* ---------- পর্দা ---------- */
-    data class Screen(val mem: String, val sub: String, val main: String, val note: String)
+    data class Screen(val mem: String, val sub: String, val main: String, val note: String, val more: Boolean = false)
 
     fun screen(): Screen {
         hqv = hqv?.filter { tokValid(expr, it) }?.ifEmpty { null }
@@ -505,7 +505,13 @@ class Engine {
                 if (nd.isNotEmpty()) note = "নোট: " + fmtExpr(nd.trimEnd { it in OPS }) + " = " + fmtVal(lv)
             }
         }
-        return Screen(mem, sub, main, note)
+        // শুধু দেখানোর জন্য: পর্দার সংখ্যাটা আসল মানের সমান না হলে (যেমন ১০÷৩) শেষে "…" বসে
+        val at = if (expr.startsWith("−")) 1 else 0
+        val more = done && !isErr && hqv?.any { t ->
+            val shownQ = if (t.at == at && t.s == expr.removePrefix("−")) Q.lit(t.s) else null
+            shownQ != null && (shownQ.n != t.a.abs().n || shownQ.d != t.a.abs().d)
+        } == true
+        return Screen(mem, sub, main, note, more)
     }
 
     /* ---------- বোতাম ---------- */

@@ -121,33 +121,6 @@ class MainActivity : ComponentActivity() {
     /** অ্যানিমেশন শেষ হলে যেগুলো সত্যি মোছা হবে */
     private var leaving by mutableStateOf<List<HistItem>>(emptyList())
 
-    /** শাটার কতটা নামানো (0..1) */
-    private val histDrop = Animatable(0f)
-    /** আঙুল দিয়ে টানার সময় শাটারের জায়গা; না টানলে null */
-    private var histDrag by mutableStateOf<Float?>(null)
-    /** পুরো নামাতে কত পিক্সেল টানতে হয় */
-    private var histTravel = 1f
-    /** টানা শুরুর সময় শাটার খোলা ছিল কিনা */
-    private var histWasOpen = false
-
-    private fun histDragBy(dy: Float) {
-        if (!histOpen && dy <= 0f) return
-        if (histDrag == null) histWasOpen = histOpen && !histClosing
-        val from = histDrag ?: if (histOpen) histDrop.value else 0f
-        histOpen = true
-        histClosing = false
-        histDrag = (from + dy / histTravel).coerceIn(0f, 1f)
-    }
-
-    /** আঙুল ছাড়লে: ঝটকা দিলে সেদিকে, না হলে অল্প (১২%) টানলেই খোলা বা বন্ধ */
-    private fun histRelease(velocity: Float, fast: Float) {
-        val at = histDrag ?: return
-        val open = if (kotlin.math.abs(velocity) > fast) velocity > 0f else if (histWasOpen) at > .88f else at > .12f
-        histClosing = !open
-        if (!open) selected = null
-        histDrag = null
-    }
-
     // বন্ধ করলে আগে তালিকা সরে যায়, তারপর বন্ধ হয়
     private fun toggleHist(open: Boolean) {
         if (open) { histOpen = true; histClosing = false }
@@ -271,17 +244,14 @@ class MainActivity : ComponentActivity() {
             }
             // শাটার: 0 = বন্ধ, 1 = পুরো নামানো। কিপ্যাড নিজের জায়গায় স্থির থাকে
             // বাম মেনুর মতো একই গতি: আগে তালিকা তৈরি হয়, তারপর শাটার পিছলে নামে
-            val drop = histDrop
-            val dragging by remember { derivedStateOf { histDrag != null } }
-            LaunchedEffect(histOpen, histClosing, dragging) {
-                if (dragging) {
-                    snapshotFlow { histDrag }.collect { if (it != null) drop.snapTo(it) }
-                } else if (histOpen && !histClosing) {
+            val drop = remember { Animatable(0f) }
+            LaunchedEffect(histOpen, histClosing) {
+                if (histOpen && !histClosing) {
                     withFrameNanos { }
                     withFrameNanos { }
-                    drop.animateTo(1f, tween(Cfg.ms(420), easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .85f, .25f, 1f)))
+                    drop.animateTo(1f, tween(Cfg.ms(320), easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .85f, .25f, 1f)))
                 } else if (histOpen) {
-                    drop.animateTo(0f, tween(Cfg.ms(300), easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f)))
+                    drop.animateTo(0f, tween(Cfg.ms(240), easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f)))
                     histOpen = false
                     histClosing = false
                 }
@@ -291,8 +261,6 @@ class MainActivity : ComponentActivity() {
             // খোলা অবস্থায় নিচে অল্প একটু কিপ্যাড দেখা যায়
             val peek = 28.dp
             val opened = maxHeight - peek
-            histTravel = with(LocalDensity.current) { (opened - closed).toPx() }.coerceAtLeast(1f)
-            val flingSpeed = with(LocalDensity.current) { 150.dp.toPx() }
             Box(Modifier.widthIn(max = 480.dp).fillMaxSize().then(if (histOpen) Modifier.clipToBounds() else Modifier)) {
                 Pad(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(padFull)) {
                     val old = screen
@@ -303,20 +271,7 @@ class MainActivity : ComponentActivity() {
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(padFull)
                         .graphicsLayer { alpha = drop.value.coerceIn(0f, 1f) }
                         .background(Color.Black.copy(alpha = .5f))
-                        .pointerInput(Unit) {
-                            val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                            var total = 0f
-                            detectVerticalDragGestures(
-                                onDragStart = { total = 0f; tracker.resetTracking() },
-                                onDragEnd = { histRelease(tracker.calculateVelocity().y, flingSpeed) },
-                                onDragCancel = { histRelease(0f, flingSpeed) }
-                            ) { change, amount ->
-                                change.consume()
-                                total += amount
-                                tracker.addPosition(change.uptimeMillis, Offset(0f, total))
-                                histDragBy(amount)
-                            }
-                        }
+                        .pointerInput(Unit) { detectVerticalDragGestures { change, amount -> change.consume(); if (amount < -4f) toggleHist(false) } }
                         .clickable(remember { MutableInteractionSource() }, null) { toggleHist(false) }
                 )
                 Display({ drop.value.coerceIn(0f, 1f) }, screen, actions, Modifier.zIndex(if (histOpen) 1f else -1f).height(if (histOpen) opened else closed).graphicsLayer { if (histOpen) translationY = -(opened - closed).toPx() * (1f - drop.value) }.then(Intro.display()), { Modifier.graphicsLayer { translationY = (1 - rise.value) * riseFrom.dp.toPx(); alpha = rise.value } }, ghost, { Modifier.graphicsLayer { translationY = -fly.value * 120.dp.toPx(); alpha = 1 - fly.value } }) { engine.paste(it); refresh() }
@@ -393,42 +348,28 @@ class MainActivity : ComponentActivity() {
     private fun Display(shut: () -> Float, s: Engine.Screen, actions: HistActions, modifier: Modifier, motion: () -> Modifier, ghost: Engine.Screen?, ghostMotion: () -> Modifier, onPaste: (String) -> Unit) {
         var menu by remember { mutableStateOf(false) }
         val clip = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val fast = with(LocalDensity.current) { 150.dp.toPx() }
-        // তালিকার শেষে পৌঁছে আরও ওপরে টানলে শাটার আঙুলের সাথে ওঠে
+        val swipe = with(LocalDensity.current) { 12.dp.toPx() }
+        // তালিকার শেষে পৌঁছে আরও ওপরে টানলে বন্ধ হয়
         val pullUp = remember {
             object : NestedScrollConnection {
-                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                    if (histDrag == null) return Offset.Zero
-                    histDragBy(available.y)
-                    return Offset(0f, available.y)
-                }
+                var total = 0f
                 override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                    if (source != NestedScrollSource.Drag || !histOpen || available.y >= 0f) return Offset.Zero
-                    histDragBy(available.y)
-                    return Offset(0f, available.y)
-                }
-                override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
-                    if (histDrag == null) return androidx.compose.ui.unit.Velocity.Zero
-                    histRelease(available.y, fast)
-                    return available
+                    total = if (available.y < 0f) total + available.y else 0f
+                    if (total < -swipe && histOpen) { total = 0f; toggleHist(false) }
+                    return Offset.Zero
                 }
             }
         }
         Column(
             modifier.fillMaxWidth()
-                // টানলে আগের হিসাবের শাটার আঙুলের সাথে নামে-ওঠে
+                // নিচে টানলে আগের হিসাব খোলে, ওপরে টানলে বন্ধ
                 .pointerInput(Unit) {
-                    val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     var total = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { total = 0f; tracker.resetTracking() },
-                        onDragEnd = { histRelease(tracker.calculateVelocity().y, fast) },
-                        onDragCancel = { histRelease(0f, fast) }
-                    ) { change, amount ->
+                    detectVerticalDragGestures(onDragStart = { total = 0f }) { change, amount ->
                         change.consume()
                         total += amount
-                        tracker.addPosition(change.uptimeMillis, Offset(0f, total))
-                        histDragBy(amount)
+                        if (total > swipe && !histOpen) { total = 0f; toggleHist(true) }
+                        else if (total < -swipe && histOpen) { total = 0f; toggleHist(false) }
                     }
                 }
                 .nestedScroll(pullUp)

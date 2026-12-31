@@ -185,7 +185,20 @@ fun HistoryList(
         Header(items, selected, onSelect, actions)
         DateChip(current, selected, onSelect)
         Spacer(Modifier.height(6.dp))
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state, contentPadding = PaddingValues(bottom = 14.dp)) {
+        // নিচের কিনারায় কার্ড ধারালোভাবে না কেটে ঝাপসা হয়ে মিলায়
+        val fadeBottom = Modifier
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.graphics.Color.Transparent),
+                        startY = size.height - 20.dp.toPx(), endY = size.height
+                    ),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                )
+            }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().then(fadeBottom), state, contentPadding = PaddingValues(bottom = 14.dp)) {
             var at = 0
             groups.forEach { group ->
                 val head = at

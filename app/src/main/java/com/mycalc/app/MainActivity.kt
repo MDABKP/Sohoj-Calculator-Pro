@@ -395,6 +395,11 @@ class MainActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.weight(1f))
             }
+            // খোলা অবস্থায় তালিকা আর হিসাবের মাঝে ফাঁকা
+            if (histOpen) Box(Modifier.layout { m, c ->
+                val placed = m.measure(c)
+                layout(placed.width, (placed.height * shut()).roundToInt()) {}
+            }.fillMaxWidth().height(14.dp))
             // ইনপুট ও ফলাফল একই হারে, একই সময়ে ছোট-বড় হয়
             Recompose {
             val k = shut()
@@ -440,7 +445,10 @@ class MainActivity : ComponentActivity() {
             }
             }
             // নোটের নিজের সারি; নোট না থাকলেও জায়গাটা থাকে, তাই লেখা লাফায় না
-            Box(Modifier.fillMaxWidth().padding(top = 5.dp).height(22.dp), Alignment.Center) {
+            Box(Modifier.fillMaxWidth().layout { m, c ->
+                val placed = m.measure(c)
+                layout(placed.width, (placed.height * (1f - shut())).roundToInt()) { placed.place(0, 0) }
+            }.padding(top = 5.dp).height(22.dp), Alignment.Center) {
                 if (s.note.isNotEmpty() && !histOpen) Line(s.note, 13f, 11f, DIM, FontWeight.Normal, Modifier.padding(horizontal = 4.dp), fade = 12.dp)
             }
             Handle(histOpen, shut) { toggleHist(!histOpen || histClosing) }

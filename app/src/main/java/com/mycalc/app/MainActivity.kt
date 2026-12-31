@@ -127,19 +127,22 @@ class MainActivity : ComponentActivity() {
     private var histDrag by mutableStateOf<Float?>(null)
     /** পুরো নামাতে কত পিক্সেল টানতে হয় */
     private var histTravel = 1f
+    /** টানা শুরুর সময় শাটার খোলা ছিল কিনা */
+    private var histWasOpen = false
 
     private fun histDragBy(dy: Float) {
         if (!histOpen && dy <= 0f) return
+        if (histDrag == null) histWasOpen = histOpen && !histClosing
         val from = histDrag ?: if (histOpen) histDrop.value else 0f
         histOpen = true
         histClosing = false
         histDrag = (from + dy / histTravel).coerceIn(0f, 1f)
     }
 
-    /** আঙুল ছাড়লে: জোরে ঝটকা দিলে সেদিকে, না হলে অর্ধেক ধরে খোলা বা বন্ধ */
+    /** আঙুল ছাড়লে: ঝটকা দিলে সেদিকে, না হলে অল্প (১২%) টানলেই খোলা বা বন্ধ */
     private fun histRelease(velocity: Float, fast: Float) {
         val at = histDrag ?: return
-        val open = if (kotlin.math.abs(velocity) > fast) velocity > 0f else at > .5f
+        val open = if (kotlin.math.abs(velocity) > fast) velocity > 0f else if (histWasOpen) at > .88f else at > .12f
         histClosing = !open
         if (!open) selected = null
         histDrag = null
@@ -269,8 +272,9 @@ class MainActivity : ComponentActivity() {
             // শাটার: 0 = বন্ধ, 1 = পুরো নামানো। কিপ্যাড নিজের জায়গায় স্থির থাকে
             // বাম মেনুর মতো একই গতি: আগে তালিকা তৈরি হয়, তারপর শাটার পিছলে নামে
             val drop = histDrop
-            LaunchedEffect(histOpen, histClosing, histDrag == null) {
-                if (histDrag != null) {
+            val dragging by remember { derivedStateOf { histDrag != null } }
+            LaunchedEffect(histOpen, histClosing, dragging) {
+                if (dragging) {
                     snapshotFlow { histDrag }.collect { if (it != null) drop.snapTo(it) }
                 } else if (histOpen && !histClosing) {
                     withFrameNanos { }
@@ -288,7 +292,7 @@ class MainActivity : ComponentActivity() {
             val peek = 28.dp
             val opened = maxHeight - peek
             histTravel = with(LocalDensity.current) { (opened - closed).toPx() }.coerceAtLeast(1f)
-            val flingSpeed = with(LocalDensity.current) { 400.dp.toPx() }
+            val flingSpeed = with(LocalDensity.current) { 150.dp.toPx() }
             Box(Modifier.widthIn(max = 480.dp).fillMaxSize().then(if (histOpen) Modifier.clipToBounds() else Modifier)) {
                 Pad(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(padFull)) {
                     val old = screen
@@ -389,8 +393,7 @@ class MainActivity : ComponentActivity() {
     private fun Display(shut: () -> Float, s: Engine.Screen, actions: HistActions, modifier: Modifier, motion: () -> Modifier, ghost: Engine.Screen?, ghostMotion: () -> Modifier, onPaste: (String) -> Unit) {
         var menu by remember { mutableStateOf(false) }
         val clip = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val fast = with(LocalDensity.current) { 400.dp.toPx() }
-        val grip = DIM.copy(alpha = .45f)
+        val fast = with(LocalDensity.current) { 150.dp.toPx() }
         // তালিকার শেষে পৌঁছে আরও ওপরে টানলে শাটার আঙুলের সাথে ওঠে
         val pullUp = remember {
             object : NestedScrollConnection {
@@ -413,13 +416,6 @@ class MainActivity : ComponentActivity() {
         }
         Column(
             modifier.fillMaxWidth()
-                // ওপরে ছোট দাগ: টেনে নামানো যায় বোঝাতে
-                .drawWithContent {
-                    drawContent()
-                    val w = 36.dp.toPx()
-                    val h = 4.dp.toPx()
-                    drawRoundRect(grip, Offset((size.width - w) / 2, 6.dp.toPx()), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
-                }
                 // টানলে আগের হিসাবের শাটার আঙুলের সাথে নামে-ওঠে
                 .pointerInput(Unit) {
                     val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()

@@ -448,7 +448,7 @@ private fun Entry(
                 Text(clock(item.t), color = HTXT, fontSize = 13.sp)
                 if (item.u.isEmpty() && item.x.isEmpty() && !item.e.endsWith("CFT")) {  // টুল থেকে সেভ করা হিসাবে মোড ট্যাগ নেই
                 // দোকান মোড অ্যাকসেন্ট রঙে, যাতে এক নজরে আলাদা হয়
-                InkChip(Lang.ui(if (HistMode.isShop(item.t)) "দোকান" else "সাধারণ"), if (HistMode.isShop(item.t)) Theme.acc else Theme.p.dim, Modifier.padding(top = 3.dp))
+                InkChip(Lang.ui(if (HistMode.isShop(item.t)) "দোকান" else "সাধারণ"), if (HistMode.isShop(item.t)) Theme.acc.copy(alpha = .65f) else Theme.p.dim, Modifier.padding(top = 3.dp))
                 }
             }
             Column(Modifier.weight(1f).alignByBaseline().padding(start = 10.dp), horizontalAlignment = Alignment.End) {

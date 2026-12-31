@@ -185,15 +185,22 @@ fun HistoryList(
         Header(items, selected, onSelect, actions)
         DateChip(current, selected, onSelect)
         Spacer(Modifier.height(6.dp))
-        // নিচের কিনারায় কার্ড ধারালোভাবে না কেটে ঝাপসা হয়ে মিলায়
+        // উপর-নিচের কিনারায় কার্ড ধারালোভাবে না কেটে ঝাপসা হয়ে মিলায়
         val fadeBottom = Modifier
             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
+                // উপরে আরও কার্ড লুকানো থাকলে তবেই উপরটা ঝাপসা
+                if (state.canScrollBackward) drawRect(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black), startY = 0f, endY = 8.dp.toPx()
+                    ),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                )
                 drawRect(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
                         listOf(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.graphics.Color.Transparent),
-                        startY = size.height - 20.dp.toPx(), endY = size.height
+                        startY = size.height - 8.dp.toPx(), endY = size.height
                     ),
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
                 )

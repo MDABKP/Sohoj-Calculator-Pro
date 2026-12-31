@@ -274,7 +274,15 @@ class MainActivity : ComponentActivity() {
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(padFull)
                         .graphicsLayer { alpha = drop.value.coerceIn(0f, 1f) }
                         .background(Color.Black.copy(alpha = .5f))
-                        .pointerInput(Unit) { detectVerticalDragGestures { change, amount -> change.consume(); if (amount < -4f) toggleHist(false) } }
+                        .pointerInput(Unit) {
+                            // গতি যা-ই হোক, অল্প ওপরে টানলেই বন্ধ
+                            var total = 0f
+                            detectVerticalDragGestures(onDragStart = { total = 0f }) { change, amount ->
+                                change.consume()
+                                total += amount
+                                if (total < -8.dp.toPx()) toggleHist(false)
+                            }
+                        }
                         .clickable(remember { MutableInteractionSource() }, null) { toggleHist(false) }
                 )
                 Display({ drop.value.coerceIn(0f, 1f) }, screen, actions, Modifier.zIndex(if (histOpen) 1f else -1f).height(if (histOpen) opened else closed).graphicsLayer { if (histOpen) translationY = -(opened - closed).toPx() * (1f - drop.value) }.then(Intro.display()), { Modifier.graphicsLayer { translationY = (1 - rise.value) * riseFrom.dp.toPx(); alpha = rise.value } }, ghost, { Modifier.graphicsLayer { translationY = -fly.value * 120.dp.toPx(); alpha = 1 - fly.value } }) { engine.paste(it); refresh() }
@@ -372,7 +380,7 @@ class MainActivity : ComponentActivity() {
                         change.consume()
                         total += amount
                         if (total > swipe && !histOpen) { total = 0f; toggleHist(true) }
-                        else if (total < -swipe && histOpen) { total = 0f; toggleHist(false) }
+                        else if (total < -swipe / 3 && histOpen) { total = 0f; toggleHist(false) }
                     }
                 }
                 .nestedScroll(pullUp)
@@ -399,7 +407,7 @@ class MainActivity : ComponentActivity() {
             if (histOpen) Box(Modifier.layout { m, c ->
                 val placed = m.measure(c)
                 layout(placed.width, (placed.height * shut()).roundToInt()) {}
-            }.fillMaxWidth().height(14.dp))
+            }.fillMaxWidth().height(8.dp))
             // ইনপুট ও ফলাফল একই হারে, একই সময়ে ছোট-বড় হয়
             Recompose {
             val k = shut()

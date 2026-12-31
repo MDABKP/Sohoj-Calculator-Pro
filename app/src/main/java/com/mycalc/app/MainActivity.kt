@@ -378,7 +378,7 @@ class MainActivity : ComponentActivity() {
                     if (histOpen) (if (Theme.p.id in listOf("light", "cream", "cpastel")) BG else PANEL) else PANEL,
                     RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
                 )
-                .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 16.dp)
+                .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 8.dp)
         ) {
             if (histOpen) {
                 SystemFont {
@@ -436,9 +436,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
             }
-            // নোট তীরের ওপরের ফাঁকা অংশে বসে, তাই তীর বা বাকি লেখা সরে না
-            Box(Modifier.zIndex(1f).fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
-                if (s.note.isNotEmpty() && !histOpen) Line(s.note, 13f, 11f, DIM, FontWeight.Normal, Modifier.offset(y = (-2).dp).padding(horizontal = 4.dp), fade = 12.dp)
+            // নোটের নিজের সারি; নোট না থাকলেও জায়গাটা থাকে, তাই লেখা লাফায় না
+            Box(Modifier.fillMaxWidth().height(22.dp), Alignment.Center) {
+                if (s.note.isNotEmpty() && !histOpen) Line(s.note, 13f, 11f, DIM, FontWeight.Normal, Modifier.padding(horizontal = 4.dp), fade = 12.dp)
             }
             Handle(histOpen) { toggleHist(!histOpen || histClosing) }
         }
@@ -455,12 +455,12 @@ class MainActivity : ComponentActivity() {
         val color = DIM
         val label = Lang.ui(if (open) "বন্ধ করুন" else "আগের হিসাব")
         Box(
-            Modifier.fillMaxWidth().height(34.dp)
+            Modifier.fillMaxWidth().height(28.dp)
                 .semantics { contentDescription = label }
                 .clickable(remember { MutableInteractionSource() }, null, onClick = onClick),
             Alignment.TopCenter
         ) {
-            Canvas(Modifier.offset(y = 10.dp).size(26.dp)) {
+            Canvas(Modifier.offset(y = 4.dp).size(26.dp)) {
                 scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
                     drawPath(path, color, style = Stroke(2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }

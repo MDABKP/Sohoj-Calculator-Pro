@@ -221,6 +221,8 @@ private val EN = mapOf(
     "আপডেট আছে কিনা দেখুন" to "Check for updates",
     "সাধারণ মোড" to "Standard mode",
     "হিসাবের নোট দেখান" to "Show calculation note",
+    "হিসাবের নোট" to "Calculation note",
+    "দেখান বা লুকান" to "Show or hide",
     "ফলাফলের নিচে ও আগের হিসাবে" to "Below the result and in history",
     "আগের হিসাব" to "History",
     "তৈরি করেছেন" to "Made by",

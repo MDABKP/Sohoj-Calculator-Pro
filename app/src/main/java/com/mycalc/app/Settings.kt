@@ -89,6 +89,21 @@ fun SettingsScreen(open: Boolean, onBack: () -> Unit) {
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Group("ভাষা", "ভাষা · বাংলা সংখ্যা", 0xFF7D8BFF, 0xFF4A52E0, I_GLOBE, openGroup == "lng", { toggle("lng") }) {
+                    SettingRow("ভাষা", "", 0xFF7D8BFF, 0xFF4A52E0, "", mark = "A", onClick = { flip("lang") }) {
+                        Value(if (Lang.en) "English" else "বাংলা", list == "lang")
+                    }
+                    SubList(list == "lang") {
+                        Option("বাংলা", "", !Lang.en) { Lang.setEnglish(false) }
+                        Option("English", "", Lang.en) { Lang.setEnglish(true) }
+                    }
+                    Hair()
+                    SwitchRow("বাংলা সংখ্যা", "", 0xFF4FD8E8, 0xFF13A6C4, "", Lang.bnNum, mark = "১২") { Lang.setBnNumbers(it) }
+                }
+                Group(
+                    "থিম", "ডার্ক · লাইট · রঙিন", 0xFF4EE0B4, 0xFF12A07A, I_PALETTE,
+                    openGroup == "th", { toggle("th") }
+                ) { ThemeGrid() }
                 Group(
                     "সাউন্ড ও ভাইব্রেশন", "সাউন্ড · ভলিউম · ভাইব্রেশন", 0xFFFF8A9A, 0xFFE5334F,
                     "M11 5L6 9H3v6h3l5 4V5z M15.5 8.5a5 5 0 0 1 0 7 M18.5 5.5a9 9 0 0 1 0 13",
@@ -121,9 +136,22 @@ fun SettingsScreen(open: Boolean, onBack: () -> Unit) {
                     }
                 }
                 Group(
-                    "থিম", "ডার্ক · লাইট · রঙিন", 0xFF4EE0B4, 0xFF12A07A, I_PALETTE,
-                    openGroup == "th", { toggle("th") }
-                ) { ThemeGrid() }
+                    "হিসাবের নোট", "দেখান বা লুকান", 0xFF5CB0FF, 0xFF2A7DE8, "M6 4h12v16H6z M9 9h6M9 13h6M9 17h3",
+                    openGroup == "note", { toggle("note") }
+                ) {
+                    SwitchRow("হিসাবের নোট দেখান", "ফলাফলের নিচে ও আগের হিসাবে", 0xFF5CB0FF, 0xFF2A7DE8, "M6 4h12v16H6z M9 9h6M9 13h6M9 17h3", Cfg.showNote) {
+                        Cfg.showNote = it; Cfg.save()
+                    }
+                }
+                Group(
+                    "কমার ধরন", if (Cfg.cg == "intl") "আন্তর্জাতিক" else "লাখ-কোটি", 0xFFFF7EB3, 0xFFD6336C, "",
+                    openGroup == "num", { toggle("num") }, mark = "1,2"
+                ) {
+                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Option("লাখ-কোটি", "1,00,00,000", Cfg.cg != "intl") { Cfg.cg = "lakh"; Cfg.save() }
+                        Option("আন্তর্জাতিক", "10,000,000", Cfg.cg == "intl") { Cfg.cg = "intl"; Cfg.save() }
+                    }
+                }
                 Group(
                     "কী ইফেক্ট", "কী ইফেক্ট · কালার", 0xFFB69CFF, 0xFF6A4CF0,
                     "M7 10h10a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3z M9 15h6 M12 3v3M5.5 5.5l1.8 1.8M18.5 5.5l-1.8 1.8",
@@ -171,10 +199,6 @@ fun SettingsScreen(open: Boolean, onBack: () -> Unit) {
                         speeds.forEach { (id, name) -> Option(name, "", Cfg.mk == id) { Cfg.mk = id; Cfg.save() } }
                     }
                     Hair()
-                    SwitchRow("হিসাবের নোট দেখান", "ফলাফলের নিচে ও আগের হিসাবে", 0xFF5CB0FF, 0xFF2A7DE8, "M6 4h12v16H6z M9 9h6M9 13h6M9 17h3", Cfg.showNote) {
-                        Cfg.showNote = it; Cfg.save()
-                    }
-                    Hair()
                     SwitchRow("ফলাফলের নড়াচড়া", "= চাপলে ফলাফল ওপরে উঠে আসবে", 0xFF5FE08A, 0xFF22B455, "M12 19V5M5 12l7-7 7 7", Cfg.rpe) {
                         Cfg.rpe = it; Cfg.save()
                     }
@@ -183,26 +207,6 @@ fun SettingsScreen(open: Boolean, onBack: () -> Unit) {
                         "মুছার নড়াচড়া", "⌫ চাপলে সংখ্যা মুছার নড়াচড়া দেখাবে", 0xFFFF8A78, 0xFFE8432E,
                         "M20 6a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5-6 5-6z M12 10l4 4M16 10l-4 4", Cfg.rpb
                     ) { Cfg.rpb = it; Cfg.save() }
-                }
-                Group("ভাষা", "ভাষা · বাংলা সংখ্যা", 0xFF7D8BFF, 0xFF4A52E0, I_GLOBE, openGroup == "lng", { toggle("lng") }) {
-                    SettingRow("ভাষা", "", 0xFF7D8BFF, 0xFF4A52E0, "", mark = "A", onClick = { flip("lang") }) {
-                        Value(if (Lang.en) "English" else "বাংলা", list == "lang")
-                    }
-                    SubList(list == "lang") {
-                        Option("বাংলা", "", !Lang.en) { Lang.setEnglish(false) }
-                        Option("English", "", Lang.en) { Lang.setEnglish(true) }
-                    }
-                    Hair()
-                    SwitchRow("বাংলা সংখ্যা", "", 0xFF4FD8E8, 0xFF13A6C4, "", Lang.bnNum, mark = "১২") { Lang.setBnNumbers(it) }
-                }
-                Group(
-                    "কমার ধরন", if (Cfg.cg == "intl") "আন্তর্জাতিক" else "লাখ-কোটি", 0xFFFF7EB3, 0xFFD6336C, "",
-                    openGroup == "num", { toggle("num") }, mark = "1,2"
-                ) {
-                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Option("লাখ-কোটি", "1,00,00,000", Cfg.cg != "intl") { Cfg.cg = "lakh"; Cfg.save() }
-                        Option("আন্তর্জাতিক", "10,000,000", Cfg.cg == "intl") { Cfg.cg = "intl"; Cfg.save() }
-                    }
                 }
                 val red = Color(0xFFEF4D3A)
                 Box(

@@ -220,6 +220,8 @@ private val EN = mapOf(
     "কপি হয়েছে" to "Copied",
     "আপডেট আছে কিনা দেখুন" to "Check for updates",
     "সাধারণ মোড" to "Standard mode",
+    "হিসাবের নোট দেখান" to "Show calculation note",
+    "ফলাফলের নিচে ও আগের হিসাবে" to "Below the result and in history",
     "আগের হিসাব" to "History",
     "তৈরি করেছেন" to "Made by",
     "নতুন ভার্সন ডাউনলোড করুন" to "Download new version",

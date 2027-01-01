@@ -171,6 +171,10 @@ fun SettingsScreen(open: Boolean, onBack: () -> Unit) {
                         speeds.forEach { (id, name) -> Option(name, "", Cfg.mk == id) { Cfg.mk = id; Cfg.save() } }
                     }
                     Hair()
+                    SwitchRow("হিসাবের নোট দেখান", "ফলাফলের নিচে ও আগের হিসাবে", 0xFF5CB0FF, 0xFF2A7DE8, "M6 4h12v16H6z M9 9h6M9 13h6M9 17h3", Cfg.showNote) {
+                        Cfg.showNote = it; Cfg.save()
+                    }
+                    Hair()
                     SwitchRow("ফলাফলের নড়াচড়া", "= চাপলে ফলাফল ওপরে উঠে আসবে", 0xFF5FE08A, 0xFF22B455, "M12 19V5M5 12l7-7 7 7", Cfg.rpe) {
                         Cfg.rpe = it; Cfg.save()
                     }

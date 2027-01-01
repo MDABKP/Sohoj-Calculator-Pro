@@ -455,9 +455,9 @@ class MainActivity : ComponentActivity() {
             // নোটের নিজের সারি; নোট না থাকলেও জায়গাটা থাকে, তাই লেখা লাফায় না
             Box(Modifier.fillMaxWidth().layout { m, c ->
                 val placed = m.measure(c)
-                layout(placed.width, (placed.height * (1f - shut())).roundToInt()) { placed.place(0, 0) }
+                layout(placed.width, (if (Cfg.showNote) placed.height * (1f - shut()) else 0f).roundToInt()) { placed.place(0, 0) }
             }.padding(top = 5.dp).height(22.dp), Alignment.Center) {
-                if (s.note.isNotEmpty() && !histOpen) Line(s.note, 13f, 11f, DIM, FontWeight.Normal, Modifier.padding(horizontal = 4.dp), fade = 12.dp)
+                if (Cfg.showNote && s.note.isNotEmpty() && !histOpen) Line(s.note, 13f, 11f, DIM, FontWeight.Normal, Modifier.padding(horizontal = 4.dp), fade = 12.dp, result = true)
             }
             Handle(histOpen, shut) { toggleHist(!histOpen || histClosing) }
         }
@@ -498,7 +498,7 @@ class MainActivity : ComponentActivity() {
             fun style(size: Float) = TextStyle(color = color, fontSize = size.sp, fontWeight = weight, textMotion = TextMotion.Animated)
             var size = max
             // e-যুক্ত খুব বড় ফলে শেষের ঘাত (e15) লুকালে মান ভুল পড়া হবে, তাই আরও ছোট করে পুরোটা ধরানো
-            val floor = if (result && 'e' in text) 22f else min
+            val floor = if (result && 'e' in text) minOf(min, 22f) else min
             while (size > floor && measurer.measure(text, style(size), softWrap = false).size.width > width) size -= 1f
             val shown = if (lineFactor == null) style(size) else style(size).copy(
                 lineHeight = (size * lineFactor).sp,

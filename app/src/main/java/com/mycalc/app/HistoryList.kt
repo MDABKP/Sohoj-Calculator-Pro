@@ -459,7 +459,7 @@ private fun Entry(
                     )
                 if (item.x.isNotEmpty()) Text("= " + item.x, color = HTXT, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
                 Text("= " + fmtVal(item.value) + if (item.u.isEmpty()) "" else " " + item.u, color = HTXT, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                if (item.n.isNotEmpty()) {
+                if (Cfg.showNote && item.n.isNotEmpty()) {
                     Text("নোট: " + fmtExpr(item.n) + " = " + fmtVal(item.value), color = DIMC, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, modifier = Modifier.padding(top = 2.dp))
                 }
             }
